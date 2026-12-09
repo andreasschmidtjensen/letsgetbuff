@@ -108,18 +108,19 @@ export function ExerciseLogger({ exercise, dateStr, programWeek, onStartFocus, a
   const target = repTargetFor(exercise, bandInfo.band)
   const loggedIds = loggedExerciseIds(read.sessions)
 
-  const makePrefill = (i: number): SetEntry => {
-    if (existing?.sets[i]) return existing.sets[i]
-    const s: SetEntry = {}
-    if (suggestion !== null) s.kg = suggestion
-    if (target.seconds) s.seconds = target.seconds
-    else if (target.reps) s.reps = target.reps
-    return s
-  }
-
-  const [sets, setSets] = useState<SetEntry[]>(
-    Array.from({ length: target.sets }, (_, i) => makePrefill(i))
-  )
+  const [sets, setSets] = useState<SetEntry[]>(() => {
+    let weight = suggestion
+    return Array.from({ length: target.sets }, (_, i) => {
+      const saved = existing?.sets[i]
+      if (saved?.kg !== undefined) weight = saved.kg
+      if (saved) return saved
+      const set: SetEntry = {}
+      if (weight !== null) set.kg = weight
+      if (target.seconds) set.seconds = target.seconds
+      else if (target.reps) set.reps = target.reps
+      return set
+    })
+  })
   const [confirmed, setConfirmed] = useState<boolean[]>(
     Array.from({ length: target.sets }, (_, i) => !!(existing?.sets[i] && (existing.sets[i].reps !== undefined || existing.sets[i].seconds !== undefined)))
   )
@@ -185,6 +186,13 @@ export function ExerciseLogger({ exercise, dateStr, programWeek, onStartFocus, a
   const updateSet = (i: number, field: keyof SetEntry, raw: string) => {
     const val = raw === '' ? undefined : Number(raw)
     const newSets = sets.map((s, idx) => idx === i ? { ...s, [field]: val } : s)
+    if (field === 'kg') {
+      // Only carry the edit through consecutive sets still using its old weight.
+      for (let next = i + 1; next < sets.length; next++) {
+        if (confirmed[next] || sets[next].kg !== sets[i].kg) break
+        newSets[next] = { ...newSets[next], kg: val }
+      }
+    }
     setSets(newSets)
     saveEntry(newSets, feltEasy)
   }

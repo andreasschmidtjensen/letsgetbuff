@@ -58,6 +58,14 @@ interface ExerciseCardV2Props {
   }
 }
 
+function setWeightDefault(sets: SetEntry[], index: number, suggestion: number | null): number | null {
+  for (let i = index; i >= 0; i--) {
+    const weight = sets[i]?.kg
+    if (weight !== undefined) return weight
+  }
+  return suggestion
+}
+
 export default function ExerciseCardV2(props: ExerciseCardV2Props) {
   const {
     exercise, sets, targetSets, targetReps, targetSeconds, ownerLabel, restMode, shared,
@@ -79,16 +87,12 @@ export default function ExerciseCardV2(props: ExerciseCardV2Props) {
   const timed = targetSeconds !== undefined
   const allDone = complete.length >= targetSets && complete.slice(0, targetSets).every(Boolean)
 
-  // Field values: the draft while typing, otherwise what is logged, otherwise
-  // the suggested weight / target reps.
-  const kgValue = draft?.kg ?? (current?.kg !== undefined ? String(current.kg) : suggestion !== null ? String(suggestion) : '')
+  const kgValue = draft?.kg ?? String(setWeightDefault(sets, currentIndex, suggestion) ?? '')
   const repsValue = draft?.reps ?? (current?.reps !== undefined ? String(current.reps) : targetReps !== undefined ? String(targetReps) : '')
   const rirValue = draft?.rir ?? (current?.rir !== undefined ? String(current.rir) : '')
 
-  // The same three fields for the second person, off their own logged sets and
-  // their own weight suggestion.
   const current2: SetEntry | undefined = together?.sets[currentIndex]
-  const kg2Value = draft2?.kg ?? (current2?.kg !== undefined ? String(current2.kg) : together?.suggestion != null ? String(together.suggestion) : '')
+  const kg2Value = draft2?.kg ?? String((together && setWeightDefault(together.sets, currentIndex, together.suggestion)) ?? '')
   const reps2Value = draft2?.reps ?? (current2?.reps !== undefined ? String(current2.reps) : targetReps !== undefined ? String(targetReps) : '')
   const rir2Value = draft2?.rir ?? (current2?.rir !== undefined ? String(current2.rir) : '')
 
@@ -160,16 +164,16 @@ export default function ExerciseCardV2(props: ExerciseCardV2Props) {
       : { ...base, right: { ...base.right, ...halfEntry } }
 
   const logSide = (side: 'left' | 'right', halfEntry: SetEntry) => {
-    const base: SetEntry = { ...sets[currentIndex] }
-    if (exercise.requiresKg && kgValue !== '') base.kg = Number(kgValue)
-    writeSet(currentIndex, mergeSide(base, side, halfEntry))
+    const entry = mergeSide(sets[currentIndex] ?? {}, side, halfEntry)
+    if (exercise.requiresKg) entry.kg = kgValue === '' ? undefined : Number(kgValue)
+    writeSet(currentIndex, entry)
   }
 
   const logSide2 = (side: 'left' | 'right', halfEntry: SetEntry) => {
     if (!together) return
-    const base: SetEntry = { ...together.sets[currentIndex] }
-    if (exercise.requiresKg && kg2Value !== '') base.kg = Number(kg2Value)
-    writeSet2(currentIndex, mergeSide(base, side, halfEntry))
+    const entry = mergeSide(together.sets[currentIndex] ?? {}, side, halfEntry)
+    if (exercise.requiresKg) entry.kg = kg2Value === '' ? undefined : Number(kg2Value)
+    writeSet2(currentIndex, entry)
   }
 
   const primaryLabel = together
@@ -199,7 +203,7 @@ export default function ExerciseCardV2(props: ExerciseCardV2Props) {
               <button
                 key={i}
                 className={`v2-chip${reopened === i ? ' v2-chip-open' : ''}`}
-                onClick={() => { setReopened(reopened === i ? null : i); setDraft(null) }}
+                onClick={() => { setReopened(reopened === i ? null : i); setDraft(null); setDraft2(null) }}
                 disabled={resting}
                 aria-label={`Set ${i + 1}: ${formatLoggedSet(s, exercise)}. Tap to re-open.`}
               >
@@ -289,7 +293,12 @@ export default function ExerciseCardV2(props: ExerciseCardV2Props) {
                 <input
                   type="number" inputMode="numeric" className="v2-field" min={0}
                   value={current?.seconds !== undefined ? String(current.seconds) : ''}
-                  onChange={e => patch(currentIndex, { ...current, seconds: e.target.value === '' ? undefined : Number(e.target.value) })}
+                  onChange={e => {
+                    const entry = { ...current, seconds: e.target.value === '' ? undefined : Number(e.target.value) }
+                    if (exercise.requiresKg) entry.kg = kgValue === '' ? undefined : Number(kgValue)
+                    patch(currentIndex, entry)
+                    setDraft(null)
+                  }}
                   aria-label="Seconds (manual entry)"
                 />
               </label>

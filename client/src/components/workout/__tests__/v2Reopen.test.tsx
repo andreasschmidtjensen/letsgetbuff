@@ -8,6 +8,7 @@
  */
 
 import { test, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest'
+import { useState } from 'react'
 import { act } from 'react-dom/test-utils'
 import { createRoot, type Root } from 'react-dom/client'
 import type { ExerciseDef, SetEntry } from '@letsgetbuff/shared'
@@ -134,6 +135,58 @@ test('an untouched exercise opens on set 1 and logs into the first slot', () => 
   expect(container.textContent).toContain('SET 1 OF 3')
   click(buttons().find(b => /Log set 1/.test(b.textContent ?? ''))!)
   expect(saved.at(-1)).toEqual([{ reps: 10, rir: undefined }])
+})
+
+test('each lifter carries their latest weight forward and can reopen a set at its original weight', () => {
+  function Workout() {
+    const [sets, setSets] = useState<SetEntry[]>([])
+    const [partnerSets, setPartnerSets] = useState<SetEntry[]>([])
+    return (
+      <ExerciseCardV2
+        exercise={{ ...REPS, requiresKg: true }}
+        sets={sets}
+        targetSets={3}
+        targetReps={10}
+        ownerLabel="You"
+        restMode="together"
+        shared
+        suggestion={15}
+        onSave={setSets}
+        onSetComplete={() => {}}
+        audioCtx={null}
+        onAudioCtxInit={() => null}
+        muted
+        together={{ label: 'Partner', sets: partnerSets, suggestion: 25, onSave: setPartnerSets }}
+      />
+    )
+  }
+
+  render(<Workout />)
+  const weight = (label: string) => container.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!
+  const yours = () => weight('Weight in kg')
+  const partner = () => weight('Weight in kg for Partner')
+  const edit = (input: HTMLInputElement, value: string) => {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    act(() => {
+      setValue.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+  const log = (set: number) => click(buttons().find(b => b.textContent?.includes(`Log set ${set} for both`))!)
+
+  expect([yours().value, partner().value]).toEqual(['15', '25'])
+  edit(yours(), '20')
+  edit(partner(), '30')
+  log(1)
+  expect([yours().value, partner().value]).toEqual(['20', '30'])
+
+  edit(yours(), '0')
+  log(2)
+  expect([yours().value, partner().value]).toEqual(['0', '30'])
+
+  edit(partner(), '35')
+  click(buttons().find(b => b.getAttribute('aria-label')?.startsWith('Set 1:'))!)
+  expect([yours().value, partner().value]).toEqual(['20', '30'])
 })
 
 test('a completed per-side set keeps a Redo on each half', () => {
