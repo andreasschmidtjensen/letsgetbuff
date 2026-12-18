@@ -38,9 +38,11 @@ describe('exercise catalog integrity', () => {
     }
   })
 
-  it('B carries one more exercise than A at week 9+ (back extension, plan v6)', () => {
-    expect(getWorkoutExercises('A', 9).length).toBe(7)
-    expect(getWorkoutExercises('B', 9).length).toBe(8)
+  it('the dumbbell curl moved from B to A to even out the two days (plan v7)', () => {
+    expect(getWorkoutExercises('A', 9).length).toBe(8)
+    expect(getWorkoutExercises('B', 9).length).toBe(7)
+    expect(getWorkoutExercises('A', 9).map(e => e.id)).toContain('dumbbell-curl')
+    expect(getWorkoutExercises('B', 9).map(e => e.id)).not.toContain('dumbbell-curl')
   })
 
   it('standing calf raise lives in workout A', () => {

@@ -23,7 +23,7 @@ export type Db = DatabaseSync
 
 // ---- Migration ladder -------------------------------------------------------
 
-const CURRENT_DB_VERSION = 11
+const CURRENT_DB_VERSION = 12
 
 type Migration = (db: DatabaseSync) => void
 
@@ -278,6 +278,36 @@ const MIGRATIONS: Record<number, Migration> = {
       )
     } catch (err) {
       console.error('[db] Migration 11: could not append back extension', err)
+    }
+  },
+  12: (db) => {
+    // Workout B ran longer than A (28 vs 25 set-sides), so the dumbbell curl moves
+    // B -> A: A has no elbow-flexor work, so nothing doubles up. Inserted after the
+    // shoulder press when it is still there, otherwise appended. Logged sets are
+    // keyed by exercise id, so history follows; same in-place edit as migration 9.
+    const row = db.prepare('SELECT json, version FROM plan WHERE id = 1').get() as
+      | { json: string; version: number }
+      | undefined
+    if (!row) return // fresh DB: seedPlan() inserts the current catalog
+    try {
+      const plan = JSON.parse(row.json) as {
+        version: number
+        workouts: { id: string; exercises: { id: string }[] }[]
+      }
+      const from = plan.workouts.find(w => w.id === 'B')
+      const to = plan.workouts.find(w => w.id === 'A')
+      const i = from?.exercises.findIndex(e => e.id === 'dumbbell-curl') ?? -1
+      if (from && to && i >= 0 && !to.exercises.some(e => e.id === 'dumbbell-curl')) {
+        const [def] = from.exercises.splice(i, 1)
+        const after = to.exercises.findIndex(e => e.id === 'seated-shoulder-press')
+        to.exercises.splice(after >= 0 ? after + 1 : to.exercises.length, 0, def)
+      }
+      plan.version = row.version + 1
+      db.prepare('UPDATE plan SET json = ?, version = ? WHERE id = 1').run(
+        JSON.stringify(plan), plan.version,
+      )
+    } catch (err) {
+      console.error('[db] Migration 12: could not move dumbbell curl', err)
     }
   },
 }

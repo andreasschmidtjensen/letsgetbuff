@@ -268,3 +268,42 @@ test('snapshotBeforeMigration writes a readable copy and replaces a leftover', (
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// ---------------------------------------------------------------------------
+// Migration 12 tests (inline mirror of server/src/db.ts migration 12)
+// ---------------------------------------------------------------------------
+
+function migration12(db) {
+  const row = db.prepare('SELECT json, version FROM plan WHERE id = 1').get()
+  if (!row) return
+  const plan = JSON.parse(row.json)
+  const from = plan.workouts.find(w => w.id === 'B')
+  const to = plan.workouts.find(w => w.id === 'A')
+  const i = from?.exercises.findIndex(e => e.id === 'dumbbell-curl') ?? -1
+  if (from && to && i >= 0 && !to.exercises.some(e => e.id === 'dumbbell-curl')) {
+    const [def] = from.exercises.splice(i, 1)
+    const after = to.exercises.findIndex(e => e.id === 'seated-shoulder-press')
+    to.exercises.splice(after >= 0 ? after + 1 : to.exercises.length, 0, def)
+  }
+  plan.version = row.version + 1
+  db.prepare('UPDATE plan SET json = ?, version = ? WHERE id = 1').run(JSON.stringify(plan), plan.version)
+}
+
+test('migration 12 moves the dumbbell curl from B to A after the shoulder press, once', () => {
+  const db = makeDb()
+  const plan = {
+    version: 6,
+    workouts: [
+      { id: 'A', exercises: [{ id: 'seated-shoulder-press' }, { id: 'plank' }] },
+      { id: 'B', exercises: [{ id: 'leg-press' }, { id: 'dumbbell-curl' }, { id: 'face-pull' }] },
+    ],
+  }
+  db.prepare('INSERT INTO plan (id, json, version) VALUES (1, ?, ?)').run(JSON.stringify(plan), plan.version)
+  migration12(db)
+  let after = readPlan(db)
+  assert.deepEqual(after.plan.workouts[0].exercises.map(e => e.id), ['seated-shoulder-press', 'dumbbell-curl', 'plank'])
+  assert.deepEqual(after.plan.workouts[1].exercises.map(e => e.id), ['leg-press', 'face-pull'])
+  migration12(db) // re-run: no duplicate
+  after = readPlan(db)
+  assert.equal(after.plan.workouts[0].exercises.filter(e => e.id === 'dumbbell-curl').length, 1)
+})

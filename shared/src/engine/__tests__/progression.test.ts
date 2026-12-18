@@ -307,7 +307,7 @@ describe('Workout B catalog', () => {
     const ids = workoutB.exercises.map(e => e.id)
     // Standing calf raise moved to A (plan v4); back extension joined after
     // the lat pulldown (plan v6) as the lower-back hinge B lacked.
-    expect(ids).toEqual(['leg-press', 'single-arm-row', 'lat-pulldown', 'back-extension', 'dumbbell-curl', 'overhead-tricep-extension', 'pallof-press', 'face-pull'])
+    expect(ids).toEqual(['leg-press', 'single-arm-row', 'lat-pulldown', 'back-extension', 'overhead-tricep-extension', 'pallof-press', 'face-pull'])
   })
 
   it('getExercise returns undefined for retired ids', () => {
