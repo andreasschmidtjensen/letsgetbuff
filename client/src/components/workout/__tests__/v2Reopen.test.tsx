@@ -243,7 +243,7 @@ test('a completed per-side set keeps a Redo on each half', () => {
   expect(buttons().filter(b => /Redo/.test(b.textContent ?? '')).length).toBe(2)
 })
 
-test('a half-logged per-side set asks for the other side, not for rest', () => {
+test('a half-logged per-side set (legacy data) re-offers both sides, not rest', () => {
   render(
     <ExerciseCardV2
       exercise={PER_SIDE}
@@ -261,8 +261,34 @@ test('a half-logged per-side set asks for the other side, not for rest', () => {
       muted
     />,
   )
-  // The logged half is shown and the right side is the one on offer — a
-  // half-logged set never completes, so no rest is started.
-  expect(container.textContent).toContain('30s')
-  expect(buttons().some(b => /Start right/.test(b.textContent ?? ''))).toBe(true)
+  // A half-logged set never completes, so no rest is started; one click re-times both.
+  expect(buttons().some(b => /Start both sides/.test(b.textContent ?? ''))).toBe(true)
+})
+
+test('a per-side rep set logs both sides with one click', () => {
+  const saved: SetEntry[][] = []
+  const done: number[] = []
+  render(
+    <ExerciseCardV2
+      exercise={{ ...REPS, perSide: true }}
+      sets={[]}
+      targetSets={3}
+      targetReps={10}
+      ownerLabel="Set"
+      restMode="turns"
+      shared={false}
+      suggestion={null}
+      onSave={s => saved.push(s)}
+      onSetComplete={i => done.push(i)}
+      audioCtx={null}
+      onAudioCtxInit={() => ({}) as AudioContext}
+      muted
+    />,
+  )
+  const right = container.querySelector<HTMLInputElement>('[aria-label="Reps for the right side"]')!
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  act(() => { setValue.call(right, '8'); right.dispatchEvent(new Event('input', { bubbles: true })) })
+  click(buttons().find(b => /Log set 1/.test(b.textContent ?? ''))!)
+  expect(saved.at(-1)![0]).toMatchObject({ reps: 10, right: { reps: 8 } })
+  expect(done).toEqual([0])
 })

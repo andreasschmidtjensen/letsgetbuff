@@ -5,8 +5,9 @@ import { formatDuration } from '../helpers'
 import { formatSide, sideLogged } from './helpers'
 
 /**
- * A per-side set: one set with two halves. Left → "switch sides" → Right, and
- * the set only counts when both are logged.
+ * A per-side set: one set with two halves, logged together in one click (reps
+ * per side, or one timer applied to both sides). The set only counts when both
+ * halves are logged.
  *
  * Every logged half keeps a `↻ Redo` button. That is the fix for the reported
  * bug: re-opening a completed timed rep used to drop you into a bare number
@@ -24,6 +25,8 @@ interface SideSetStepperProps {
   targetSeconds?: number
   targetReps?: number
   onLogSide: (side: Side, half: SetEntry) => void
+  /** Logs both halves of the set in one write. */
+  onLogBoth: (left: SetEntry, right: SetEntry) => void
   audioCtx: AudioContext | null
   onAudioCtxInit: () => AudioContext | null
   muted: boolean
@@ -37,18 +40,18 @@ interface SideSetStepperProps {
     label: string
     value: SetEntry | undefined
     onLogSide: (side: Side, half: SetEntry) => void
+    onLogBoth: (left: SetEntry, right: SetEntry) => void
   }
 }
 
 export default function SideSetStepper(props: SideSetStepperProps) {
-  const { exercise, setIndex, value, targetSeconds, targetReps, onLogSide, audioCtx, onAudioCtxInit, muted, readOnly, together } = props
-  const [timingSide, setTimingSide] = useState<Side | null>(null)
-  // Undefined = untouched, so the field falls back to the logged / target reps
-  // the same way the non-per-side card does.
+  const { exercise, setIndex, value, targetSeconds, targetReps, onLogSide, onLogBoth, audioCtx, onAudioCtxInit, muted, readOnly, together } = props
+  // 'both' = the whole set; a side = re-timing just that logged half.
+  const [timing, setTiming] = useState<Side | 'both' | null>(null)
+  // Undefined = untouched, so the field falls back to the logged / target reps.
   const [reps, setReps] = useState<Partial<Record<Side, string>>>({})
   const [reps2, setReps2] = useState<Partial<Record<Side, string>>>({})
-  // Set while re-timing one already-logged half, so it stays the active side
-  // until its new value lands.
+  // Set while redoing one already-logged half.
   const [redo, setRedo] = useState<Side | null>(null)
 
   const leftDone = sideLogged(value)
@@ -56,58 +59,62 @@ export default function SideSetStepper(props: SideSetStepperProps) {
   const timed = targetSeconds !== undefined
 
   const half = (side: Side): SetEntry | undefined => (side === 'left' ? value : value?.right)
-
   const half2 = (side: Side): SetEntry | undefined =>
     side === 'left' ? together?.value : together?.value?.right
 
-  const logTimed = (side: Side, achieved: number) => {
-    setTimingSide(null)
+  const logTimed = (who: Side | 'both', achieved: number) => {
+    setTiming(null)
     if (readOnly) return
     setRedo(null)
-    // One clock, both logs — you hold the same side at the same time.
-    if (together) together.onLogSide(side, { ...half2(side), seconds: achieved })
-    onLogSide(side, { ...half(side), seconds: achieved })
-  }
-
-  const repsValue = (side: Side): string =>
-    reps[side] ?? (half(side)?.reps !== undefined ? String(half(side)!.reps) : targetReps !== undefined ? String(targetReps) : '')
-
-  const reps2Value = (side: Side): string =>
-    reps2[side] ?? (half2(side)?.reps !== undefined ? String(half2(side)!.reps) : targetReps !== undefined ? String(targetReps) : '')
-
-  const logReps = (side: Side) => {
-    if (readOnly) return
-    const n = Number(repsValue(side))
-    if (!Number.isFinite(n) || n <= 0) return
-    if (together) {
-      const n2 = Number(reps2Value(side))
-      if (!Number.isFinite(n2) || n2 <= 0) return
-      together.onLogSide(side, { ...half2(side), reps: n2 })
-      setReps2(r => ({ ...r, [side]: undefined }))
+    // One clock — you hold the same side at the same time.
+    if (who === 'both') {
+      if (together) together.onLogBoth({ ...half2('left'), seconds: achieved }, { ...half2('right'), seconds: achieved })
+      onLogBoth({ ...half('left'), seconds: achieved }, { ...half('right'), seconds: achieved })
+    } else {
+      if (together) together.onLogSide(who, { ...half2(who), seconds: achieved })
+      onLogSide(who, { ...half(who), seconds: achieved })
     }
-    setRedo(null)
-    onLogSide(side, { ...half(side), reps: n })
-    setReps(r => ({ ...r, [side]: undefined }))
   }
 
-  // Which side is being worked now: the first not yet logged, or the one being redone.
-  const active: Side | null = redo ?? (!leftDone ? 'left' : !rightDone ? 'right' : null)
+  const fallback = targetReps !== undefined ? String(targetReps) : ''
+  const repsValue = (side: Side): string =>
+    reps[side] ?? (half(side)?.reps !== undefined ? String(half(side)!.reps) : fallback)
+  const reps2Value = (side: Side): string =>
+    reps2[side] ?? (half2(side)?.reps !== undefined ? String(half2(side)!.reps) : fallback)
 
-  const chips = (
-    <div className="v2-side-chips" role="group" aria-label="Side">
-      {(['left', 'right'] as Side[]).map(s => (
-        <span key={s} className={`v2-side-chip${active === s ? ' v2-side-chip-on' : ''}`}>
-          {s.toUpperCase()}
-        </span>
-      ))}
-    </div>
-  )
+  const valid = (raw: string) => {
+    const n = Number(raw)
+    return raw !== '' && Number.isFinite(n) && n > 0 ? n : null
+  }
 
-  const timerOverlay = timingSide && (
+  const logReps = () => {
+    if (readOnly) return
+    const sides: Side[] = redo ? [redo] : ['left', 'right']
+    const mine = sides.map(s => valid(repsValue(s)))
+    if (mine.some(n => n === null)) return
+    const theirs = together ? sides.map(s => valid(reps2Value(s))) : []
+    if (theirs.some(n => n === null)) return
+    setRedo(null)
+    if (redo) {
+      if (together) together.onLogSide(redo, { ...half2(redo), reps: theirs[0]! })
+      onLogSide(redo, { ...half(redo), reps: mine[0]! })
+    } else {
+      if (together) together.onLogBoth({ ...half2('left'), reps: theirs[0]! }, { ...half2('right'), reps: theirs[1]! })
+      onLogBoth({ ...half('left'), reps: mine[0]! }, { ...half('right'), reps: mine[1]! })
+    }
+    setReps({})
+    setReps2({})
+  }
+
+  const both = !(leftDone && rightDone)
+  const active: Side | 'both' | null = redo ?? (both ? 'both' : null)
+  const shownSides: Side[] = active === 'both' ? ['left', 'right'] : active ? [active] : []
+
+  const timerOverlay = timing && (
     <ExerciseTimer
-      targetSecs={half(timingSide)?.seconds ?? targetSeconds ?? 30}
-      onComplete={achieved => logTimed(timingSide, achieved)}
-      onCancel={() => setTimingSide(null)}
+      targetSecs={(timing === 'both' ? half('left') : half(timing))?.seconds ?? targetSeconds ?? 30}
+      onComplete={achieved => logTimed(timing, achieved)}
+      onCancel={() => setTiming(null)}
       audioCtx={audioCtx}
       onAudioCtxInit={onAudioCtxInit}
       muted={muted}
@@ -125,7 +132,7 @@ export default function SideSetStepper(props: SideSetStepperProps) {
             <span className="v2-side-row-val">{formatSide(half(s), exercise)}</span>
             <button
               className="v2-redo"
-              onClick={() => { setRedo(s); if (timed) setTimingSide(s) }}
+              onClick={() => { setRedo(s); if (timed) setTiming(s) }}
               aria-label={`Redo the ${s} side of set ${setIndex + 1}`}
               disabled={readOnly}
             >
@@ -137,79 +144,48 @@ export default function SideSetStepper(props: SideSetStepperProps) {
     )
   }
 
-  const isStepTwo = active === 'right' && leftDone && !redo
-
-  return (
-    <div className="v2-side-block">
-      {timerOverlay}
-      {isStepTwo && (
-        <div className="v2-side-switch">
-          <div className="v2-side-achieved">
-            <span className="v2-side-achieved-num">
-              {formatSide(value, exercise)}
-              {together && <> / {formatSide(together.value, exercise)}</>}
-            </span>
-          </div>
-        </div>
-      )}
-      {chips}
-      {timed ? (
-        <button
-          className="v2-primary"
-          onClick={() => setTimingSide(active)}
-          disabled={readOnly}
-          aria-label={`Start the ${active} side timer for set ${setIndex + 1}`}
-        >
-          ▶ Start {active}{together ? ' for both' : ''} · {formatDuration(half(active)?.seconds ?? targetSeconds ?? 0)}
-        </button>
-      ) : together ? (
-        <>
-          <div className="v2-side-reps">
-            <span className="v2-who">YOU</span>
-            <input
-              type="number"
-              className="v2-field"
-              inputMode="numeric"
-              min={0}
-              placeholder={String(targetReps ?? '')}
-              value={repsValue(active)}
-              onChange={e => setReps(r => ({ ...r, [active]: e.target.value }))}
-              aria-label={`Reps for the ${active} side`}
-            />
-          </div>
-          <div className="v2-side-reps">
-            <span className="v2-who v2-who-partner">{together.label.toUpperCase()}</span>
-            <input
-              type="number"
-              className="v2-field"
-              inputMode="numeric"
-              min={0}
-              placeholder={String(targetReps ?? '')}
-              value={reps2Value(active)}
-              onChange={e => setReps2(r => ({ ...r, [active]: e.target.value }))}
-              aria-label={`Reps for the ${active} side for ${together.label}`}
-            />
-          </div>
-          <button className="v2-primary" onClick={() => logReps(active)} disabled={readOnly}>
-            ✓ Log {active} for both
-          </button>
-        </>
-      ) : (
-        <div className="v2-side-reps">
+  const repInputs = (who: 'me' | 'partner') => (
+    <div className="v2-side-reps">
+      {together && <span className={`v2-who${who === 'partner' ? ' v2-who-partner' : ''}`}>{who === 'me' ? 'YOU' : together.label.toUpperCase()}</span>}
+      {shownSides.map(side => (
+        <label key={side} className="v2-field-col">
+          <span className="v2-field-cap">{side.toUpperCase()}</span>
           <input
             type="number"
             className="v2-field"
             inputMode="numeric"
             min={0}
-            placeholder={String(targetReps ?? '')}
-            value={repsValue(active)}
-            onChange={e => setReps(r => ({ ...r, [active]: e.target.value }))}
-            aria-label={`Reps for the ${active} side`}
+            placeholder={fallback}
+            value={who === 'me' ? repsValue(side) : reps2Value(side)}
+            onChange={e => (who === 'me' ? setReps : setReps2)(r => ({ ...r, [side]: e.target.value }))}
+            aria-label={`Reps for the ${side} side${who === 'partner' ? ` for ${together!.label}` : ''}`}
           />
-          <button className="v2-primary" onClick={() => logReps(active)} disabled={readOnly}>
-            ✓ Log {active}
+        </label>
+      ))}
+    </div>
+  )
+
+  const target = active === 'both' ? 'both sides' : `${active} side`
+  return (
+    <div className="v2-side-block">
+      {timerOverlay}
+      {timed ? (
+        <button
+          className="v2-primary"
+          onClick={() => setTiming(active)}
+          disabled={readOnly}
+          aria-label={`Start the timer for ${target} of set ${setIndex + 1}`}
+        >
+          ▶ Start {active === 'both' ? 'both sides' : active}{together ? ' for both' : ''} · {formatDuration((active === 'both' ? half('left') : half(active))?.seconds ?? targetSeconds ?? 0)}
+        </button>
+      ) : (
+        <>
+          {repInputs('me')}
+          {together && repInputs('partner')}
+          <button className="v2-primary" onClick={logReps} disabled={readOnly}>
+            ✓ Log {active === 'both' ? `set ${setIndex + 1}` : active}{together ? ' for both' : ''}
           </button>
-        </div>
+        </>
       )}
       {redo && <div className="v2-side-caption">redoing {redo}</div>}
     </div>

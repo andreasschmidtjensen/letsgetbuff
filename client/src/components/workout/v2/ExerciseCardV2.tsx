@@ -177,6 +177,21 @@ export default function ExerciseCardV2(props: ExerciseCardV2Props) {
     writeSet(currentIndex, entry)
   }
 
+  const bothEntry = (base: SetEntry, left: SetEntry, right: SetEntry, kg: string): SetEntry => {
+    const entry: SetEntry = { ...base, ...left, right: { ...base.right, ...right } }
+    if (exercise.requiresKg) entry.kg = kg === '' ? undefined : Number(kg)
+    return entry
+  }
+
+  const logBoth = (left: SetEntry, right: SetEntry) => {
+    writeSet(currentIndex, bothEntry(sets[currentIndex] ?? {}, left, right, kgValue))
+  }
+
+  const logBoth2 = (left: SetEntry, right: SetEntry) => {
+    if (!together) return
+    writeSet2(currentIndex, bothEntry(together.sets[currentIndex] ?? {}, left, right, kg2Value))
+  }
+
   const logSide2 = (side: 'left' | 'right', halfEntry: SetEntry) => {
     if (!together) return
     const entry = mergeSide(together.sets[currentIndex] ?? {}, side, halfEntry)
@@ -271,10 +286,12 @@ export default function ExerciseCardV2(props: ExerciseCardV2Props) {
               targetSeconds={targetSeconds}
               targetReps={targetReps}
               onLogSide={logSide}
+              onLogBoth={logBoth}
               together={together ? {
                 label: together.label,
                 value: together.sets[currentIndex],
                 onLogSide: logSide2,
+                onLogBoth: logBoth2,
               } : undefined}
               audioCtx={audioCtx}
               onAudioCtxInit={onAudioCtxInit}
