@@ -243,7 +243,7 @@ test('a completed per-side set keeps a Redo on each half', () => {
   expect(buttons().filter(b => /Redo/.test(b.textContent ?? '')).length).toBe(2)
 })
 
-test('a half-logged per-side set (legacy data) re-offers both sides, not rest', () => {
+test('a half-logged per-side set asks for the other side, not for rest', () => {
   render(
     <ExerciseCardV2
       exercise={PER_SIDE}
@@ -261,8 +261,10 @@ test('a half-logged per-side set (legacy data) re-offers both sides, not rest', 
       muted
     />,
   )
-  // A half-logged set never completes, so no rest is started; one click re-times both.
-  expect(buttons().some(b => /Start both sides/.test(b.textContent ?? ''))).toBe(true)
+  // The logged half is shown and the right side is the one on offer — a
+  // half-logged set never completes, so no rest is started.
+  expect(container.textContent).toContain('30s')
+  expect(buttons().some(b => /Start right/.test(b.textContent ?? ''))).toBe(true)
 })
 
 test('a per-side rep set logs both sides with one click', () => {

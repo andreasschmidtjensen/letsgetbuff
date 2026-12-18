@@ -5,9 +5,9 @@ import { formatDuration } from '../helpers'
 import { formatSide, sideLogged } from './helpers'
 
 /**
- * A per-side set: one set with two halves, logged together in one click (reps
- * per side, or one timer applied to both sides). The set only counts when both
- * halves are logged.
+ * A per-side set: one set with two halves. Reps are logged for both sides in one
+ * click; a timed set is run side by side (left → switch → right). The set only
+ * counts when both halves are logged.
  *
  * Every logged half keeps a `↻ Redo` button. That is the fix for the reported
  * bug: re-opening a completed timed rep used to drop you into a bare number
@@ -46,8 +46,7 @@ interface SideSetStepperProps {
 
 export default function SideSetStepper(props: SideSetStepperProps) {
   const { exercise, setIndex, value, targetSeconds, targetReps, onLogSide, onLogBoth, audioCtx, onAudioCtxInit, muted, readOnly, together } = props
-  // 'both' = the whole set; a side = re-timing just that logged half.
-  const [timing, setTiming] = useState<Side | 'both' | null>(null)
+  const [timing, setTiming] = useState<Side | null>(null)
   // Undefined = untouched, so the field falls back to the logged / target reps.
   const [reps, setReps] = useState<Partial<Record<Side, string>>>({})
   const [reps2, setReps2] = useState<Partial<Record<Side, string>>>({})
@@ -62,18 +61,13 @@ export default function SideSetStepper(props: SideSetStepperProps) {
   const half2 = (side: Side): SetEntry | undefined =>
     side === 'left' ? together?.value : together?.value?.right
 
-  const logTimed = (who: Side | 'both', achieved: number) => {
+  const logTimed = (side: Side, achieved: number) => {
     setTiming(null)
     if (readOnly) return
     setRedo(null)
-    // One clock — you hold the same side at the same time.
-    if (who === 'both') {
-      if (together) together.onLogBoth({ ...half2('left'), seconds: achieved }, { ...half2('right'), seconds: achieved })
-      onLogBoth({ ...half('left'), seconds: achieved }, { ...half('right'), seconds: achieved })
-    } else {
-      if (together) together.onLogSide(who, { ...half2(who), seconds: achieved })
-      onLogSide(who, { ...half(who), seconds: achieved })
-    }
+    // One clock, both logs — you hold the same side at the same time.
+    if (together) together.onLogSide(side, { ...half2(side), seconds: achieved })
+    onLogSide(side, { ...half(side), seconds: achieved })
   }
 
   const fallback = targetReps !== undefined ? String(targetReps) : ''
@@ -107,12 +101,14 @@ export default function SideSetStepper(props: SideSetStepperProps) {
   }
 
   const both = !(leftDone && rightDone)
-  const active: Side | 'both' | null = redo ?? (both ? 'both' : null)
+  const active: Side | 'both' | null = redo ?? (timed
+    ? (!leftDone ? 'left' : !rightDone ? 'right' : null)
+    : both ? 'both' : null)
   const shownSides: Side[] = active === 'both' ? ['left', 'right'] : active ? [active] : []
 
   const timerOverlay = timing && (
     <ExerciseTimer
-      targetSecs={(timing === 'both' ? half('left') : half(timing))?.seconds ?? targetSeconds ?? 30}
+      targetSecs={half(timing)?.seconds ?? targetSeconds ?? 30}
       onComplete={achieved => logTimed(timing, achieved)}
       onCancel={() => setTiming(null)}
       audioCtx={audioCtx}
@@ -165,18 +161,28 @@ export default function SideSetStepper(props: SideSetStepperProps) {
     </div>
   )
 
-  const target = active === 'both' ? 'both sides' : `${active} side`
+  const isStepTwo = active === 'right' && leftDone && !redo
   return (
     <div className="v2-side-block">
       {timerOverlay}
+      {timed && isStepTwo && (
+        <div className="v2-side-switch">
+          <div className="v2-side-achieved">
+            <span className="v2-side-achieved-num">
+              {formatSide(value, exercise)}
+              {together && <> / {formatSide(together.value, exercise)}</>}
+            </span>
+          </div>
+        </div>
+      )}
       {timed ? (
         <button
           className="v2-primary"
-          onClick={() => setTiming(active)}
+          onClick={() => setTiming(active as Side)}
           disabled={readOnly}
-          aria-label={`Start the timer for ${target} of set ${setIndex + 1}`}
+          aria-label={`Start the ${active} side timer for set ${setIndex + 1}`}
         >
-          ▶ Start {active === 'both' ? 'both sides' : active}{together ? ' for both' : ''} · {formatDuration((active === 'both' ? half('left') : half(active))?.seconds ?? targetSeconds ?? 0)}
+          ▶ Start {active}{together ? ' for both' : ''} · {formatDuration(half(active as Side)?.seconds ?? targetSeconds ?? 0)}
         </button>
       ) : (
         <>
