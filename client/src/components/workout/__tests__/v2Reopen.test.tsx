@@ -189,6 +189,36 @@ test('each lifter carries their latest weight forward and can reopen a set at it
   expect([yours().value, partner().value]).toEqual(['20', '30'])
 })
 
+test('changed reps carry into the following sets', () => {
+  function Workout() {
+    const [sets, setSets] = useState<SetEntry[]>([])
+    return (
+      <ExerciseCardV2
+        exercise={REPS}
+        sets={sets}
+        targetSets={3}
+        targetReps={10}
+        ownerLabel="You"
+        restMode="turns"
+        shared={false}
+        suggestion={null}
+        onSave={setSets}
+        onSetComplete={() => {}}
+        audioCtx={null}
+        onAudioCtxInit={() => null}
+        muted
+      />
+    )
+  }
+  render(<Workout />)
+  const reps = () => container.querySelector<HTMLInputElement>('[aria-label="Reps"]')!
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  expect(reps().value).toBe('10')
+  act(() => { setValue.call(reps(), '8'); reps().dispatchEvent(new Event('input', { bubbles: true })) })
+  click(buttons().find(b => b.textContent?.includes('Log set 1'))!)
+  expect(reps().value).toBe('8')
+})
+
 test('a completed per-side set keeps a Redo on each half', () => {
   render(
     <ExerciseCardV2

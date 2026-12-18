@@ -186,11 +186,11 @@ export function ExerciseLogger({ exercise, dateStr, programWeek, onStartFocus, a
   const updateSet = (i: number, field: keyof SetEntry, raw: string) => {
     const val = raw === '' ? undefined : Number(raw)
     const newSets = sets.map((s, idx) => idx === i ? { ...s, [field]: val } : s)
-    if (field === 'kg') {
-      // Only carry the edit through consecutive sets still using its old weight.
+    if (field === 'kg' || field === 'reps') {
+      // Only carry the edit through consecutive sets still using its old value.
       for (let next = i + 1; next < sets.length; next++) {
-        if (confirmed[next] || sets[next].kg !== sets[i].kg) break
-        newSets[next] = { ...newSets[next], kg: val }
+        if (confirmed[next] || sets[next][field] !== sets[i][field]) break
+        newSets[next] = { ...newSets[next], [field]: val }
       }
     }
     setSets(newSets)

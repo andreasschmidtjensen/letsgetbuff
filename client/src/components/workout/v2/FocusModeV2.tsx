@@ -70,6 +70,7 @@ export default function FocusModeV2(props: FocusModeV2Props) {
   // the focused exercise.
   const [partnerPending, setPartnerPending] = useState<SetEntry[] | null>(null)
   const [partnerError, setPartnerError] = useState<string | null>(null)
+  const [partnerEasyPending, setPartnerEasyPending] = useState<boolean | null>(null)
 
   const lanes = useRestLanes({ muted, audioCtx, resolveAudioCtx: onAudioCtxInit })
 
@@ -80,12 +81,13 @@ export default function FocusModeV2(props: FocusModeV2Props) {
   useEffect(() => {
     if (ex) sendPresence?.(ex.id)
     setPartnerPending(null)
+    setPartnerEasyPending(null)
     setPartnerError(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentId])
 
   // The refetch has landed — the server copy is now the truth.
-  useEffect(() => { setPartnerPending(null) }, [partnerState])
+  useEffect(() => { setPartnerPending(null); setPartnerEasyPending(null) }, [partnerState])
 
   // Rest mode is remembered per exercise, so the choice is made once.
   const [restModes, setRestModes] = useState<Record<string, RestMode>>({})
@@ -127,6 +129,26 @@ export default function FocusModeV2(props: FocusModeV2Props) {
     dispatch({ type: 'LOG_EXERCISE', date: dateStr, exerciseId: ex.id, entry: { sets: selfSets, feltEasy: !selfFeltEasy } as ExerciseEntry })
   }
 
+  // Together mode: each lifter rates the exercise on their own.
+  const partnerFeltEasy = partnerEasyPending ?? partnerState?.sessions[dateStr]?.entries[ex.id]?.feltEasy ?? false
+  const togglePartnerFeltEasy = () => {
+    if (readOnly) return
+    if (testMode) { setPartnerError('Test mode — nothing is written for your partner.'); return }
+    if (!partnerName || sessionId == null || !workoutType) {
+      setPartnerError('No active shared session — start one with your partner to log for them.')
+      return
+    }
+    const next = !partnerFeltEasy
+    setPartnerEasyPending(next)
+    setPartnerError(null)
+    sendProxyLog({ sessionId, date: dateStr, exerciseId: ex.id, workout: workoutType, entry: { sets: partnerSets, feltEasy: next } })
+      .then(ok => {
+        if (ok) { refreshPartner?.(); return }
+        setPartnerEasyPending(null)
+        setPartnerError(`Could not save for ${partnerName} — not logged. Check the connection and try again.`)
+      })
+  }
+
   // A proxy write is a server round-trip, so it has to say what happened —
   // silently dropping it is what made the partner card look broken.
   function savePartner(sets: SetEntry[]) {
@@ -138,7 +160,7 @@ export default function FocusModeV2(props: FocusModeV2Props) {
     }
     setPartnerPending(sets)
     setPartnerError(null)
-    const feltEasy = partnerState?.sessions[dateStr]?.entries[ex.id]?.feltEasy ?? false
+    const feltEasy = partnerFeltEasy
     sendProxyLog({ sessionId, date: dateStr, exerciseId: ex.id, workout: workoutType, entry: { sets, feltEasy } })
       .then(ok => {
         if (ok) { refreshPartner?.(); return }
@@ -365,8 +387,14 @@ export default function FocusModeV2(props: FocusModeV2Props) {
           )}
           <label className="v2-easy">
             <input type="checkbox" checked={selfFeltEasy} onChange={toggleFeltEasy} disabled={readOnly} />
-            <span>Felt easy (suggest heavier next time)</span>
+            <span>{shared && partnerName ? 'You: felt easy (suggest heavier next time)' : 'Felt easy (suggest heavier next time)'}</span>
           </label>
+          {shared && partnerName && (
+            <label className="v2-easy">
+              <input type="checkbox" checked={partnerFeltEasy} onChange={togglePartnerFeltEasy} disabled={readOnly} aria-label={`Felt easy for ${partnerName}`} />
+              <span>{partnerName}: felt easy</span>
+            </label>
+          )}
           {ex.notes && <div className="v2-notes">{ex.notes}</div>}
           {ex.alternatives.length > 0 && <div className="v2-notes">Alt: {ex.alternatives.join(', ')}</div>}
         </div>

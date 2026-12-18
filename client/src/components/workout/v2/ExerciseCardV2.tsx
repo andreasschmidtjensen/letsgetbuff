@@ -66,6 +66,14 @@ function setWeightDefault(sets: SetEntry[], index: number, suggestion: number | 
   return suggestion
 }
 
+function setRepsDefault(sets: SetEntry[], index: number, target: number | undefined): number | undefined {
+  for (let i = index; i >= 0; i--) {
+    const reps = sets[i]?.reps
+    if (reps !== undefined) return reps
+  }
+  return target
+}
+
 export default function ExerciseCardV2(props: ExerciseCardV2Props) {
   const {
     exercise, sets, targetSets, targetReps, targetSeconds, ownerLabel, restMode, shared,
@@ -88,12 +96,12 @@ export default function ExerciseCardV2(props: ExerciseCardV2Props) {
   const allDone = complete.length >= targetSets && complete.slice(0, targetSets).every(Boolean)
 
   const kgValue = draft?.kg ?? String(setWeightDefault(sets, currentIndex, suggestion) ?? '')
-  const repsValue = draft?.reps ?? (current?.reps !== undefined ? String(current.reps) : targetReps !== undefined ? String(targetReps) : '')
+  const repsValue = draft?.reps ?? String(setRepsDefault(sets, currentIndex, targetReps) ?? '')
   const rirValue = draft?.rir ?? (current?.rir !== undefined ? String(current.rir) : '')
 
   const current2: SetEntry | undefined = together?.sets[currentIndex]
   const kg2Value = draft2?.kg ?? String((together && setWeightDefault(together.sets, currentIndex, together.suggestion)) ?? '')
-  const reps2Value = draft2?.reps ?? (current2?.reps !== undefined ? String(current2.reps) : targetReps !== undefined ? String(targetReps) : '')
+  const reps2Value = draft2?.reps ?? String((together && setRepsDefault(together.sets, currentIndex, targetReps)) ?? '')
   const rir2Value = draft2?.rir ?? (current2?.rir !== undefined ? String(current2.rir) : '')
 
   const patch = (i: number, entry: SetEntry) => {
