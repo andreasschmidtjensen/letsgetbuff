@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useTestMode } from '../../store/testMode'
 import { useUiVersion } from '../../store/uiVersion'
+import { setPhoneLayout, usePhoneLayoutSetting } from '../../lib/mobileUi'
 import { TIMER_SOUNDS, getTimerSound, setTimerSound, playTimerEnd, preloadTimerSounds, isSoundOff, setSoundOff, type TimerSound } from '../../lib/sounds'
 import { unlockAudio } from '../../lib/audioUnlock'
 
@@ -102,6 +103,29 @@ export function TimerSoundCard() {
           </button>
         ))}
       </div>
+    </div>
+  )
+}
+
+// ── Phone layout (opt-in, frontend-only) ───────────────────────────────────────
+
+export function PhoneLayoutCard() {
+  const on = usePhoneLayoutSetting()
+  return (
+    <div className="card mb-12">
+      <div className="card-title">New phone layout</div>
+      <p className="muted" style={{ fontSize: 13, marginBottom: 10 }}>
+        Pick and start a session from one screen, and sort exercises while you train. Switch back
+        at any time, even mid-workout: both layouts use the same logs. Only on this device, and not
+        in e-ink mode or on wide screens.
+      </p>
+      <button
+        className={`btn btn-sm ${on ? 'btn-primary' : 'btn-secondary'}`}
+        onClick={() => setPhoneLayout(!on)}
+        aria-pressed={on}
+      >
+        {on ? 'New phone layout: On' : 'New phone layout: Off'}
+      </button>
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store/store'
+import BugButton from './mobile/BugButton'
 import { useWakeLock } from '../lib/audioUnlock'
 import { useCountdown } from './CountdownTimer'
 import { dateKey, homeWorkoutSteps, homeWorkoutMinutes, HOME_WORKOUT } from '@letsgetbuff/shared'
@@ -105,6 +106,7 @@ export default function HomeWorkout({ audioCtx, muted, levels, onClose }: {
         <div className="v2-progress" aria-hidden="true">
           <div className="v2-progress-fill" style={{ width: `${((idx + 1) / steps.length) * 100}%` }} />
         </div>
+        <BugButton />
       </div>
       <div className="v2-body" style={{ textAlign: 'center' }}>
         <div className="card" style={{ padding: 20 }}>

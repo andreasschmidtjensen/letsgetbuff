@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../../store/store'
 import { useEinkMode } from '../../store/einkMode'
-import { useOpenBugReport } from '../../store/bugReport'
+import { setPhoneLayout } from '../../lib/mobileUi'
 import { isGuestMode } from '../../store/guest'
 import { isoWeekKey } from '@letsgetbuff/shared'
 import type { Privilege, Tab } from '@letsgetbuff/shared'
@@ -17,6 +17,7 @@ import HistoryView from '../../views/HistoryView'
 import TestModeBanner from '../TestModeBanner'
 import GuestBanner from '../GuestBanner'
 import VersionBadge from '../VersionBadge'
+import BugButton from './BugButton'
 import { BackIcon } from './icons'
 
 const PAGES: { id: Tab; label: string }[][] = [
@@ -38,7 +39,6 @@ export default function PhoneShell({ username, level, onLogout, tab, onTab }: {
 }) {
   const { state, dispatch } = useStore()
   const { setEinkMode } = useEinkMode()
-  const openBugReport = useOpenBugReport()
   const [menu, setMenu] = useState(false)
   const training = tab === 'home' || tab === 'workout'
   const week = isoWeekKey(new Date())
@@ -58,7 +58,7 @@ export default function PhoneShell({ username, level, onLogout, tab, onTab }: {
         <>
           <header className="m-bar">
             <button className="m-bar-btn" onClick={() => setMenu(false)}><BackIcon /> Train</button>
-            <span className="m-bar-end">{username}</span>
+            <span className="m-bar-tools"><BugButton />{username}</span>
           </header>
           <main className="m-page m-menu">
             {PAGES.map((group, i) => <div key={i} className="m-menu-group">{group.map(p => link(p.id, p.label))}</div>)}
@@ -68,7 +68,7 @@ export default function PhoneShell({ username, level, onLogout, tab, onTab }: {
                 {skipped ? 'Undo skipping this week' : 'Skip this week'}
               </button>
               <button onClick={() => setEinkMode(true)}>Switch to e-ink</button>
-              {openBugReport && <button onClick={openBugReport}>Report a bug</button>}
+              <button onClick={() => setPhoneLayout(false)}>Back to the old layout</button>
             </div>
             <div className="m-version"><VersionBadge /></div>
           </main>
@@ -79,6 +79,7 @@ export default function PhoneShell({ username, level, onLogout, tab, onTab }: {
         <>
           <header className="m-bar">
             <button className="m-bar-btn" onClick={() => onTab('home')}><BackIcon /> {menu ? 'Menu' : 'Train'}</button>
+            <BugButton />
           </header>
           <main className="m-page">
             {tab === 'stretch' && <StretchView />}

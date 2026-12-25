@@ -15,6 +15,7 @@ import SortableItem from './SortableItem'
 import { underFinger } from './dropTarget'
 import SessionExercise from './SessionExercise'
 import RestBar from './RestBar'
+import BugButton from './BugButton'
 import { CheckIcon, PlayIcon } from './icons'
 
 const WARMUP = 'warmup'
@@ -121,7 +122,7 @@ export default function SessionList(props: SessionListProps) {
       <header className="m-bar">
         <button className="m-bar-btn" onClick={onClose}>Close</button>
         <strong>Workout {workoutType}</strong>
-        <span className="m-bar-end">{startedAt != null && <SessionTimer startedAt={startedAt} />}</span>
+        <span className="m-bar-tools"><BugButton />{startedAt != null && <SessionTimer startedAt={startedAt} />}</span>
       </header>
 
       <div className="m-scroll">

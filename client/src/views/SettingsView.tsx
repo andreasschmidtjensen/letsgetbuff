@@ -11,7 +11,7 @@ import ApiKeyCard from '../components/settings/ApiKeyCard'
 import AdminUsersCard from '../components/settings/AdminUsersCard'
 import GithubConnectCard, { GithubStatus } from '../components/settings/GithubConnectCard'
 import GithubClientIdCard from '../components/settings/GithubClientIdCard'
-import { RestTimerCard, TimerSoundCard, TestModeCard, UiVersionCard } from '../components/settings/preferenceCards'
+import { RestTimerCard, TimerSoundCard, TestModeCard, UiVersionCard, PhoneLayoutCard } from '../components/settings/preferenceCards'
 
 interface Props {
   onLogout?: () => void
@@ -204,6 +204,7 @@ export default function SettingsView({ onLogout, level }: Props = {}) {
       </div>}
 
       {/* New workout screens (v2) */}
+      <PhoneLayoutCard />
       <UiVersionCard />
 
       {/* Rest timer */}

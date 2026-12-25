@@ -10,6 +10,7 @@ import type { ActivityEntry, ExerciseDef } from '@letsgetbuff/shared'
 import { StretchFocus } from '../../views/StretchView'
 import HomeWorkout from '../HomeWorkout'
 import { formatElapsed } from '../workout/v2/sessionClock'
+import BugButton from './BugButton'
 import SortableItem from './SortableItem'
 import { underFinger } from './dropTarget'
 import { lastAndNext } from './SessionExercise'
@@ -134,7 +135,7 @@ export default function StartScreen(props: StartScreenProps) {
             onChange={e => { if (e.target.value) onDateChange(e.target.value) }}
           />
         </label>
-        <button className="m-bar-btn" onClick={onMenu}>Menu</button>
+        <span className="m-bar-tools"><BugButton /><button className="m-bar-btn" onClick={onMenu}>Menu</button></span>
       </header>
 
       <nav className="m-picks" aria-label="Choose a session">

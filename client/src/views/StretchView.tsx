@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/store'
+import BugButton from '../components/mobile/BugButton'
 import { useEinkMode } from '../store/einkMode'
 import YouTubeEmbed from '../components/YouTubeEmbed'
 import { useCountdown } from '../components/CountdownTimer'
@@ -184,6 +185,7 @@ export function StretchFocus({ stretches, startIndex, dateStr, audioCtx, muted, 
         <div className="v2-progress" aria-hidden="true">
           <div className="v2-progress-fill" style={{ width: `${((idx + 1) / stretches.length) * 100}%` }} />
         </div>
+        <BugButton />
       </div>
       <div className="v2-body">
         {dividerHere && (

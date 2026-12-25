@@ -76,8 +76,9 @@ offline cache + outbound mutation queue, not the system of record.
   If it disagrees with the server's sha the badge turns amber with ⚠ and offers a reload that
   unregisters the service worker — the PWA caches aggressively, so "deployed" ≠ "loaded".
 
-## Phone layout (v62)
-`useIsPhone()` && not e-ink renders `PhoneShell`: no tab bar, just `StartScreen` (pick a session,
+## Phone layout (v62, opt-in)
+Off by default; per device via Settings, the phone menu or `?phone=1` / `?phone=0`
+(`lib/mobileUi.ts`). When on, `useIsPhone()` && not e-ink renders `PhoneShell`: no tab bar, just `StartScreen` (pick a session,
 one-tap start) and a menu for every other page. A gym session runs in `SessionList` — one list,
 current exercise open, rows draggable throughout. Each session type owns a colour (`.m-tint-*` in
 `mobile.css`). **E-ink and wide screens keep the classic layout**; `data-mobile` is never set with

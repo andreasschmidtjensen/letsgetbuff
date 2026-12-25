@@ -167,6 +167,10 @@ test('gesture unlock: starting a session leaves the AudioContext running', async
 test('phone: a session starts in one tap, logs a set, and can be reordered while running', async ({ page }, testInfo) => {
   test.skip(!testInfo.project.name.includes('iphone'), 'phone layout only')
   await continueAsGuest(page)
+  // Opt-in: the classic layout is the default until Settings says otherwise.
+  await openPage(page, 'Settings')
+  await page.getByRole('button', { name: 'New phone layout: Off' }).tap()
+  await page.locator('.m-bar-btn').tap()
   await page.getByRole('button', { name: 'Workout B' }).tap()
   await page.getByRole('button', { name: 'Start', exact: true }).tap()
   const session = page.getByRole('dialog', { name: 'Workout B' })
@@ -188,4 +192,12 @@ test('phone: a session starts in one tap, logs a set, and can be reordered while
   await expect.poll(names).toEqual([before[0], before[1], before[3], before[2], ...before.slice(4)])
   // The open exercise and its logged set are untouched by the move.
   await expect(session.getByRole('button', { name: 'Undo set 1' })).toBeVisible()
+
+  // Switching back mid-workout keeps the logged set.
+  await session.getByRole('button', { name: 'Close' }).tap()
+  await page.getByRole('button', { name: 'Menu' }).tap()
+  await page.getByRole('button', { name: 'Back to the old layout' }).tap()
+  await openPage(page, 'Workout')
+  await page.getByRole('button', { name: /Start session/ }).tap()
+  await expect(page.locator('.v2-focus')).toContainText('100kg')
 })
