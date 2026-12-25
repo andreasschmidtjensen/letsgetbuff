@@ -6,7 +6,7 @@ export type Action =
   | { type: 'UNSKIP_WEEK'; weekKey: string }
   | { type: 'MARK_DAY_DONE'; date: string; workout: Session['workout']; durationSec?: number }
   | { type: 'UNMARK_DAY_DONE'; date: string }
-  | { type: 'LOG_EXERCISE'; date: string; exerciseId: string; entry: ExerciseEntry }
+  | { type: 'LOG_EXERCISE'; date: string; exerciseId: string; entry: ExerciseEntry; workout?: Session['workout'] }
   | { type: 'LOG_SET'; date: string; exerciseId: string; setIndex: number; set: SetEntry }
   | { type: 'SET_METRIC'; date: string; metric: Partial<DayMetric> }
   | { type: 'SET_MILESTONE'; id: string; achieved: boolean }
@@ -61,7 +61,7 @@ export function reducer(state: AppState, action: Action): AppState {
     }
 
     case 'LOG_EXERCISE': {
-      const session = state.sessions[action.date] ?? { workout: 'A', done: false, entries: {} }
+      const session = state.sessions[action.date] ?? { workout: action.workout ?? 'A', done: false, entries: {} }
       return {
         ...state,
         sessions: {

@@ -62,7 +62,21 @@ async function installRecorders(page: Page) {
 async function continueAsGuest(page: Page) {
   await page.goto('/')
   await page.getByRole('button', { name: /guest/i }).click()
-  await expect(page.locator('.app-nav')).toBeVisible()
+  await expect(page.locator('.app-nav, .m-app')).toBeVisible()
+}
+
+// Phones have no tab bar: every page but the start screen sits in the menu.
+const PHONE_PAGES: Record<string, string> = { 'At home': 'Home circuit program', Stretch: 'Stretch program', Guide: 'Program guide' }
+
+async function openPage(page: Page, tab: string) {
+  if (await page.locator('.m-app').count() === 0) {
+    await page.locator('.nav-btn', { hasText: tab }).click()
+    return
+  }
+  const back = page.locator('.m-bar-btn', { hasText: 'Menu' })
+  if (tab === 'Workout') return
+  await back.tap()
+  await page.getByRole('button', { name: PHONE_PAGES[tab] ?? tab, exact: true }).tap()
 }
 
 test.beforeEach(async ({ page }) => { await installRecorders(page) })
@@ -72,14 +86,14 @@ test('boots, logs in with CWA credentials, onboards, and shows the workout view'
   await page.locator('input:not([type=password])').first().fill('e2e')
   await page.locator('input[type=password]').fill('testpassword123')
   await page.getByRole('button', { name: /log in|sign in/i }).first().click()
-  await expect(page.locator('.app-nav')).toBeVisible()
+  await expect(page.locator('.app-nav, .m-app')).toBeVisible()
   // Fresh account: set the plan start date (also exercises a real state write).
   const startInput = page.locator('input[type=date]').first()
   if (await startInput.isVisible().catch(() => false)) {
     await startInput.fill('2026-09-01')
     await page.getByRole('button', { name: /Start program/i }).click()
   }
-  await page.locator('.nav-btn', { hasText: 'Workout' }).click()
+  await openPage(page, 'Workout')
   await expect(page.getByText(/Workout [AB]/).first()).toBeVisible()
 })
 
@@ -90,8 +104,8 @@ test('guest mode renders every tab and never writes', async ({ page }) => {
   })
   await continueAsGuest(page)
   for (const tab of ['Workout', 'Stretch', 'At home', 'Guide', 'Settings']) {
-    await page.locator('.nav-btn', { hasText: tab }).click()
-    await expect(page.locator('.view-container, .app-main').first()).toBeVisible()
+    await openPage(page, tab)
+    await expect(page.locator('.view-container, .app-main, .m-page, .m-start').first()).toBeVisible()
   }
   expect(writes).toEqual([])
 })
@@ -99,7 +113,7 @@ test('guest mode renders every tab and never writes', async ({ page }) => {
 test('touch: tab bar and a workout card respond to taps', async ({ page }, testInfo) => {
   test.skip(!testInfo.project.name.includes('iphone'), 'touch profile only')
   await continueAsGuest(page)
-  await page.locator('.nav-btn', { hasText: 'Stretch' }).tap()
+  await openPage(page, 'Stretch')
   await expect(page.getByRole('button', { name: /Start stretch focus/i })).toBeVisible()
   // Tap the first why-chip: the explain panel must open from a touch event.
   await page.locator('.explain-btn').first().tap()
@@ -109,7 +123,7 @@ test('touch: tab bar and a workout card respond to taps', async ({ page }, testI
 test('iOS route: the sound preview plays through an <audio> element (ringer-switch-proof)', async ({ page }, testInfo) => {
   test.skip(!testInfo.project.name.includes('iphone'), 'iOS-specific audio routing')
   await continueAsGuest(page)
-  await page.locator('.nav-btn', { hasText: 'Settings' }).tap()
+  await openPage(page, 'Settings')
   // Tapping a sound previews it immediately; on iOS that must be an element
   // play (data:audio/wav for the beep), never bare Web Audio.
   await page.getByRole('button', { name: 'Beep' }).tap()
@@ -120,7 +134,7 @@ test('timer end fires the element route after the countdown (fake clock)', async
   test.skip(!testInfo.project.name.includes('iphone'), 'iOS-specific audio routing')
   await continueAsGuest(page)
   await page.clock.install()
-  await page.locator('.nav-btn', { hasText: 'Stretch' }).tap()
+  await openPage(page, 'Stretch')
   // Start the first hold/flow timer directly from the card.
   await page.getByRole('button', { name: /Start .* timer/i }).first().tap()
   const before = await page.evaluate(() => window.__played.length)
@@ -130,7 +144,7 @@ test('timer end fires the element route after the countdown (fake clock)', async
 
 test('a session keeps the screen awake (wake lock requested)', async ({ page }) => {
   await continueAsGuest(page)
-  await page.locator('.nav-btn', { hasText: 'Stretch' }).click()
+  await openPage(page, 'Stretch')
   await page.getByRole('button', { name: /Start stretch focus/i }).click()
   await expect(page.locator('.v2-focus')).toBeVisible()
   await expect.poll(() => page.evaluate(() => window.__wakeLocks)).toBeGreaterThan(0)
@@ -141,11 +155,37 @@ test('gesture unlock: starting a session leaves the AudioContext running', async
   // Playwright's WebKit builds ship without Web Audio entirely — there the
   // element-route tests above are the meaningful coverage.
   test.skip(await page.evaluate(() => typeof window.AudioContext === 'undefined'), 'engine has no Web Audio')
-  await page.locator('.nav-btn', { hasText: 'At home' }).click()
+  await openPage(page, 'At home')
   await page.getByRole('button', { name: /Start home workout/i }).click()
   await expect(page.locator('.v2-focus')).toBeVisible()
   // unlockAudio() must have resumed whatever state the engine created it in.
   await expect.poll(() => page.evaluate(() => window.__ctxStates())).toEqual(
     expect.arrayContaining(['running']),
   )
+})
+
+test('phone: a session starts in one tap, logs a set, and can be reordered while running', async ({ page }, testInfo) => {
+  test.skip(!testInfo.project.name.includes('iphone'), 'phone layout only')
+  await continueAsGuest(page)
+  await page.getByRole('button', { name: 'Workout B' }).tap()
+  await page.getByRole('button', { name: 'Start', exact: true }).tap()
+  const session = page.getByRole('dialog', { name: 'Workout B' })
+  await session.getByRole('button', { name: /^Leg Press/ }).tap()
+  await session.getByLabel('Weight, set 1').fill('100')
+  await session.getByRole('button', { name: 'Log set 1' }).tap()
+  await expect(session.getByRole('group', { name: 'Rest' })).toBeVisible()
+
+  const names = () => session.locator('.m-list .m-row-name').allTextContents()
+  const before = await names()
+  // Keyboard sorting runs the same reorder path as a finger, without depending
+  // on synthetic touch support in each engine.
+  await session.getByRole('button', { name: `Move ${before[2]}` }).focus()
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(300)
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(300)
+  await page.keyboard.press('Space')
+  await expect.poll(names).toEqual([before[0], before[1], before[3], before[2], ...before.slice(4)])
+  // The open exercise and its logged set are untouched by the move.
+  await expect(session.getByRole('button', { name: 'Undo set 1' })).toBeVisible()
 })

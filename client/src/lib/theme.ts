@@ -7,6 +7,8 @@
  * animation-free, grayscale palette tuned for e-paper screens).
  */
 
+import { syncMobileAttr } from './mobileUi'
+
 export type Theme = 'dark' | 'light' | 'eink'
 
 export const THEME_KEY = 'letsgetbuff-theme'
@@ -14,6 +16,7 @@ export const EINK_KEY = 'letsgetbuff-eink-mode'
 
 export function applyTheme(theme: Theme): void {
   document.documentElement.setAttribute('data-theme', theme)
+  syncMobileAttr()
 }
 
 export function getEink(): boolean {

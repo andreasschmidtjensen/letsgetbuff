@@ -1,4 +1,4 @@
-import { ExerciseDef, SetEntry, Session, repTargetFor, exerciseRepBand, loadSuffix } from '@letsgetbuff/shared'
+import { ExerciseDef, SetEntry, Session, repTargetFor, exerciseRepBand, loadSuffix, hasRealSet } from '@letsgetbuff/shared'
 
 // Pure helpers shared by the WorkoutView subtree (timers, logger, focus mode).
 // Extracted from the former single WorkoutView.tsx so the God file could split.
@@ -63,7 +63,8 @@ export function lastSessionBefore(
   const dates = Object.keys(state.sessions).filter(d => d < beforeDate).sort().reverse()
   for (const date of dates) {
     const entry = state.sessions[date].entries[exerciseId]
-    if (entry) return { date, ...entry }
+    // An entry whose sets were all undone is not a previous session.
+    if (entry && hasRealSet(entry)) return { date, ...entry }
   }
   return null
 }

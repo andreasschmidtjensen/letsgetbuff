@@ -130,3 +130,19 @@ test('partner presence tracks the other user and ignores self', async () => {
   act(() => { ws.serverSend({ type: 'presence', user: 'partner', exerciseId: null }) })
   expect(result!.partnerPresence.has('partner')).toBe(false)
 })
+
+test('an order set while disconnected is kept and sent on reconnect', async () => {
+  await renderHook()
+  const ws = MockWS.instances[0]
+  act(() => { result!.reorder(['c', 'a', 'b']) }) // socket not open yet
+  expect(ws.sent).toHaveLength(0)
+
+  act(() => { ws.serverOpen() })
+  act(() => { ws.serverSend({ type: 'order', order: ['b', 'a', 'c'], version: 4 }) })
+  expect(result!.order).toEqual(['c', 'a', 'b'])
+  expect(ws.lastSent()).toMatchObject({ type: 'reorder', order: ['c', 'a', 'b'], basedOnVersion: 4 })
+
+  // Sent once: the next server order wins again.
+  act(() => { ws.serverSend({ type: 'order', order: ['a', 'b', 'c'], version: 6 }) })
+  expect(result!.order).toEqual(['a', 'b', 'c'])
+})

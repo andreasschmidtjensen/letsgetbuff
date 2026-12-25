@@ -21,7 +21,10 @@ import ErrorBoundary from './components/ErrorBoundary'
 import BugReportModal from './components/BugReportModal'
 import { BugReportContext } from './store/bugReport'
 import VersionBadge from './components/VersionBadge'
+import { useIsPhone } from './lib/mobileUi'
+import PhoneShell from './components/mobile/PhoneShell'
 import './app.css'
+import './components/mobile/mobile.css'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'home', label: 'Home' },
@@ -94,6 +97,22 @@ function AppInner({ username, level, onLogout }: { username: string; level: Priv
   const { einkMode, setEinkMode } = useEinkMode()
   const guest = isGuestMode()
   const openBugReport = useCallback(() => setBugReportOpen(true), [])
+  // E-ink keeps the classic layout on every screen size.
+  const phone = useIsPhone() && !einkMode
+
+  if (phone) {
+    return (
+      <BugReportContext.Provider value={guest ? null : openBugReport}>
+        <PhoneShell username={username} level={level} onLogout={onLogout} tab={tab} onTab={setTab} />
+        {bugReportOpen && (
+          <BugReportModal
+            onClose={() => setBugReportOpen(false)}
+            onGoToSettings={() => { setBugReportOpen(false); setTab('settings') }}
+          />
+        )}
+      </BugReportContext.Provider>
+    )
+  }
 
   return (
     <BugReportContext.Provider value={guest ? null : openBugReport}>

@@ -14,7 +14,7 @@ schema v4) logged from the Home view.
 ## Repo layout (npm-workspaces monorepo)
 - `client/` — Vite React app. `src/engine` = pure logic (schedule, progression, REUSED
   unchanged), `src/catalog` = plan-as-data seed, `src/store` = server-sync + offline cache,
-  `src/views`.
+  `src/views`, `src/components/mobile` = the phone layout (see below).
 - `server/` — Fastify app. `index.ts` (bootstrap, static serving, `/api/health`),
   `auth.ts` (CWA login), `db.ts` (schema + migrations), `api.ts` (REST data sync + plan),
   `ws.ts` (live reorder + presence), `claude.ts` (AI exercise discovery), `backup.ts`.
@@ -75,6 +75,14 @@ offline cache + outbound mutation queue, not the system of record.
   where the sha is baked into the bundle at build time (Docker build-arg ← `${{ github.sha }}`).
   If it disagrees with the server's sha the badge turns amber with ⚠ and offers a reload that
   unregisters the service worker — the PWA caches aggressively, so "deployed" ≠ "loaded".
+
+## Phone layout (v62)
+`useIsPhone()` && not e-ink renders `PhoneShell`: no tab bar, just `StartScreen` (pick a session,
+one-tap start) and a menu for every other page. A gym session runs in `SessionList` — one list,
+current exercise open, rows draggable throughout. Each session type owns a colour (`.m-tint-*` in
+`mobile.css`). **E-ink and wide screens keep the classic layout**; `data-mobile` is never set with
+the e-ink theme. An order changed without an open socket is held in `useLiveOrder` and sent on
+connect.
 
 ## Build plan & working style
 Phased rebuild. **Per-session protocol: read `build-plan/00-MASTER-BRIEF.md` + the one relevant

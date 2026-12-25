@@ -62,6 +62,10 @@ export function useLiveOrder({
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const unmounted = useRef(false)
   const sessionIdRef = useRef<number | null>(explicitSessionId ?? null)
+  // An order set while no socket was open (before the session exists, or in a
+  // gym dead spot). Sent as soon as the server's current version is known.
+  const pendingRef = useRef<string[] | null>(null)
+  const scopeRef = useRef(`${date}|${workoutType}`)
 
   // Keep date/workoutType in refs so the send callbacks don't need to change
   const dateRef = useRef(date)
@@ -72,8 +76,13 @@ export function useLiveOrder({
   // ── Resolve which session to bind to on scope change ──────────────────────
   useEffect(() => {
     unmounted.current = false
+    const scope = `${date}|${workoutType}`
+    if (scopeRef.current !== scope) {
+      scopeRef.current = scope
+      pendingRef.current = null
+    }
     if (!enabled) {
-      setOrder(planOrder)
+      setOrder(pendingRef.current ?? planOrder)
       setSessionId(null)
       sessionIdRef.current = null
       return
@@ -84,7 +93,7 @@ export function useLiveOrder({
     const seedFrom = (id: number, ord: string[], ver: number) => {
       if (cancelled) return
       versionRef.current = ver
-      setOrder(ord)
+      setOrder(pendingRef.current ?? ord)
       sessionIdRef.current = id
       setSessionId(id)
     }
@@ -141,6 +150,19 @@ export function useLiveOrder({
 
       if (m.type === 'order') {
         versionRef.current = m.version as number
+        const pending = pendingRef.current
+        if (pending) {
+          pendingRef.current = null
+          setOrder(pending)
+          ws.send(JSON.stringify({
+            type: 'reorder',
+            order: pending,
+            basedOnVersion: versionRef.current,
+            date: dateRef.current,
+            workoutType: workoutTypeRef.current,
+          }))
+          return
+        }
         setOrder(m.order as string[])
       } else if (m.type === 'presence') {
         const user = m.user as string
@@ -191,7 +213,10 @@ export function useLiveOrder({
   const reorder = useCallback((newOrder: string[]) => {
     setOrder(newOrder)  // optimistic
     const ws = wsRef.current
-    if (!ws || ws.readyState !== WebSocket.OPEN) return
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      pendingRef.current = newOrder
+      return
+    }
     ws.send(JSON.stringify({
       type: 'reorder',
       order: newOrder,

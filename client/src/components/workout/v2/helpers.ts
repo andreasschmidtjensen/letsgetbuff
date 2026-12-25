@@ -60,3 +60,21 @@ export function clock(secs: number): string {
   const s = Math.max(0, secs)
   return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`
 }
+
+/** A set starts from the nearest earlier logged weight, else the suggestion. */
+export function setWeightDefault(sets: SetEntry[], index: number, suggestion: number | null): number | null {
+  for (let i = index; i >= 0; i--) {
+    const weight = sets[i]?.kg
+    if (weight !== undefined) return weight
+  }
+  return suggestion
+}
+
+/** As above, for reps: the nearest earlier logged value, else the target. */
+export function setRepsDefault(sets: SetEntry[], index: number, target: number | undefined): number | undefined {
+  for (let i = index; i >= 0; i--) {
+    const reps = sets[i]?.reps
+    if (reps !== undefined) return reps
+  }
+  return target
+}

@@ -165,7 +165,7 @@ function StretchCard({ stretch, dateStr, audioCtx, muted, focus }: {
 
 // ── Focus mode ───────────────────────────────────────────────────────────────
 
-function StretchFocus({ stretches, startIndex, dateStr, audioCtx, muted, onClose }: {
+export function StretchFocus({ stretches, startIndex, dateStr, audioCtx, muted, onClose }: {
   stretches: StretchDef[]; startIndex: number; dateStr: string
   audioCtx: AudioContext | null; muted: boolean; onClose: (finished: boolean) => void
 }) {

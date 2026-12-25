@@ -3,7 +3,7 @@ import { kgCaption } from '@letsgetbuff/shared'
 import type { ExerciseDef, SetEntry } from '@letsgetbuff/shared'
 import { ExerciseTimer } from '../timers'
 import { formatDuration } from '../helpers'
-import { clock, formatLoggedSet, formatSide, setComplete } from './helpers'
+import { clock, formatLoggedSet, formatSide, setComplete, setRepsDefault, setWeightDefault } from './helpers'
 import SideSetStepper from './SideSetStepper'
 import type { RestMode } from './restMode'
 
@@ -56,22 +56,6 @@ interface ExerciseCardV2Props {
     lastSet?: SetEntry
     onSave: (sets: SetEntry[]) => void
   }
-}
-
-function setWeightDefault(sets: SetEntry[], index: number, suggestion: number | null): number | null {
-  for (let i = index; i >= 0; i--) {
-    const weight = sets[i]?.kg
-    if (weight !== undefined) return weight
-  }
-  return suggestion
-}
-
-function setRepsDefault(sets: SetEntry[], index: number, target: number | undefined): number | undefined {
-  for (let i = index; i >= 0; i--) {
-    const reps = sets[i]?.reps
-    if (reps !== undefined) return reps
-  }
-  return target
 }
 
 export default function ExerciseCardV2(props: ExerciseCardV2Props) {

@@ -98,7 +98,7 @@ export default function LoginView({ onLogin, onGuest }: Props) {
           style={{
             padding: '12px',
             background: loading ? 'var(--accent-dim)' : 'var(--accent)',
-            color: '#000',
+            color: 'var(--on-accent, #000)',
             border: 'none',
             borderRadius: 'var(--radius)',
             fontWeight: 700,

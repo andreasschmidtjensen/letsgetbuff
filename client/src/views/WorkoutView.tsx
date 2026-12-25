@@ -29,6 +29,8 @@ import FocusMode from '../components/workout/FocusMode'
 import WorkoutOverviewV2 from '../components/workout/v2/WorkoutOverviewV2'
 import FocusModeV2 from '../components/workout/v2/FocusModeV2'
 import UiVersionChip from '../components/workout/v2/UiVersionChip'
+import SessionList from '../components/mobile/SessionList'
+import StartScreen from '../components/mobile/StartScreen'
 import { useUiVersion } from '../store/uiVersion'
 import { getSessionStart, startSessionClock, endSessionClock } from '../components/workout/v2/sessionClock'
 import { computeProgramWeek, scheduleFor, todayDayName, loggedExerciseIds } from '@letsgetbuff/shared'
@@ -43,6 +45,10 @@ const REST_SECS_DEFAULT = 90
 
 type GymWorkout = 'A' | 'B'
 
+// A reload mid-workout reopens the running session — once, so that closing it
+// and coming back to this screen doesn't.
+let resumed = false
+
 // Issue #3: this screen is gym-only — just the two gym trainings. Runs, rides,
 // rest days and home workouts are started/logged from the Home tab.
 const WORKOUT_OPTIONS: { value: GymWorkout; label: string }[] = [
@@ -50,7 +56,12 @@ const WORKOUT_OPTIONS: { value: GymWorkout; label: string }[] = [
   { value: 'B', label: 'Workout B' },
 ]
 
-export default function WorkoutView({ username, level, onNavigate }: { username: string; level?: Privilege; onNavigate?: (tab: Tab) => void }) {
+export default function WorkoutView({ username, level, onNavigate, phone = false, onMenu }: {
+  username: string; level?: Privilege; onNavigate?: (tab: Tab) => void
+  /** The phone layout: a start screen, and the session as one list. */
+  phone?: boolean
+  onMenu?: () => void
+}) {
   const readOnly = level === 'viewer'
   // Guests log freely (in memory) but have no account, so no server session,
   // no partner and no live-order WebSocket.
@@ -132,7 +143,18 @@ export default function WorkoutView({ username, level, onNavigate }: { username:
       : scheduledWorkout(date)
   }
 
-  const [workoutType, setWorkoutType] = useState<GymWorkout>(() => gymDefault(dateStr))
+  const [workoutType, setWorkoutType] = useState<GymWorkout>(() => {
+    const running = phone ? (['A', 'B'] as const).find(w => getSessionStart(dateStr, w) !== null) : undefined
+    return running ?? gymDefault(dateStr)
+  })
+  const [listOpen, setListOpen] = useState(() => {
+    const open = phone && !resumed && getSessionStart(dateStr, workoutType) !== null
+    resumed = true
+    return open
+  })
+  // Phone: alone or with your partner, chosen on the start screen. Null follows
+  // whatever session is already running.
+  const [withPartner, setWithPartner] = useState<boolean | null>(null)
 
   const handleDateChange = (newDate: string) => {
     setDateStr(newDate)
@@ -218,16 +240,18 @@ export default function WorkoutView({ username, level, onNavigate }: { username:
         setPartnerCandidate(candidate)
         if (cur.session) {
           applySession({ session: cur.session, participants: cur.participants ?? [] })
+        } else if (phone) {
+          // The phone's Start button creates it, alone or shared.
         } else if (candidate) {
           setShowStartModal(true)
         } else {
           createSession('solo')
         }
       })
-      .catch(() => { if (!cancelled) createSession('solo') })
+      .catch(() => { if (!cancelled && !phone) createSession('solo') })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateStr, workoutType, readOnly, guest, resolveNonce])
+  }, [dateStr, workoutType, readOnly, guest, resolveNonce, phone])
 
   const endCurrentSession = useCallback(async () => {
     if (sessionId == null) return
@@ -242,7 +266,7 @@ export default function WorkoutView({ username, level, onNavigate }: { username:
 
   const partnerNames = sessionInfo?.participants.map(p => p.username).filter(u => u !== username) ?? []
   const partnerName = partnerNames[0] ?? null
-  const isShared = sessionInfo?.mode === 'shared' && partnerName != null
+  const isShared = sessionInfo?.mode === 'shared' && partnerName != null && !(phone && withPartner === false)
 
   // Partner's sessions blob — powers the dual logger in focus mode. Best-effort:
   // if the fetch fails the partner logger simply starts blank.
@@ -311,6 +335,83 @@ export default function WorkoutView({ username, level, onNavigate }: { username:
 
   if (!state.startDate) {
     return <p className="muted">Set your start date on the Home tab first.</p>
+  }
+
+  if (phone) {
+    const finish = () => {
+      const elapsed = endSessionClock(dateStr, workoutType)
+      if (!readOnly) {
+        dispatch({ type: 'MARK_DAY_DONE', date: dateStr, workout: workoutType, durationSec: elapsed ?? undefined })
+      }
+      setV2StartedAt(null)
+      setListOpen(false)
+    }
+    return (
+      <>
+        <StartScreen
+          workoutType={workoutType}
+          onWorkoutType={setWorkoutType}
+          dateStr={dateStr}
+          todayStr={todayStr}
+          onDateChange={handleDateChange}
+          programWeek={programWeek}
+          exercises={exercises}
+          order={liveOrder}
+          bandFor={bandFor}
+          sensors={sensors}
+          onDragEnd={handleDragEnd}
+          partnerName={partnerCandidate}
+          withPartner={withPartner ?? sessionInfo?.mode === 'shared'}
+          onWithPartner={setWithPartner}
+          running={v2StartedAt !== null && !session?.done}
+          done={Boolean(session?.done)}
+          durationSec={session?.durationSec}
+          onUndoDone={() => dispatch({ type: 'UNMARK_DAY_DONE', date: dateStr })}
+          onStart={() => {
+            initAudio()
+            const share = withPartner ?? sessionInfo?.mode === 'shared'
+            if (!readOnly && !guest) {
+              if (share && partnerCandidate && sessionInfo?.mode !== 'shared') createSession('shared', partnerCandidate)
+              else if (sessionId == null) createSession('solo')
+            }
+            if (!session?.done) setV2StartedAt(startSessionClock(dateStr, workoutType))
+            setListOpen(true)
+          }}
+          audioCtx={audioCtxRef.current}
+          onAudioCtxInit={initAudio}
+          muted={muted}
+          readOnly={readOnly}
+          onMenu={onMenu}
+        />
+        {listOpen && exercises.length > 0 && (
+          <SessionList
+            workoutType={workoutType}
+            exercises={exercises}
+            order={liveOrder}
+            sensors={sensors}
+            onDragEnd={handleDragEnd}
+            warmup={focusWarmup ?? []}
+            dateStr={dateStr}
+            programWeek={programWeek}
+            startedAt={session?.done ? null : v2StartedAt}
+            restDefaultSecs={restDefaultSecs}
+            sessionId={sessionId}
+            username={username}
+            partnerName={isShared ? partnerName : null}
+            partnerState={isShared ? partnerState : null}
+            partnerPresence={partnerPresence}
+            refreshPartner={refreshPartner}
+            sendPresence={sendPresence}
+            audioCtx={audioCtxRef.current}
+            onAudioCtxInit={initAudio}
+            muted={muted}
+            readOnly={readOnly}
+            onClose={() => setListOpen(false)}
+            onFinish={readOnly ? () => setListOpen(false) : finish}
+          />
+        )}
+      </>
+    )
   }
 
   return (

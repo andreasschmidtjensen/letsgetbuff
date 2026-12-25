@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../../../store/store'
-import { sendProxyLog } from '../../../store/persistence'
-import { useTestMode } from '../../../store/testMode'
 import { repTargetFor, exerciseRepBand, suggestNextWeight, keyToDate, loggedExerciseIds } from '@letsgetbuff/shared'
 import { useWakeLock } from '../../../lib/audioUnlock'
 import { useOpenBugReport } from '../../../store/bugReport'
@@ -13,6 +11,7 @@ import ExplainWhy from '../ExplainWhy'
 import ExerciseCardV2 from './ExerciseCardV2'
 import RestDock from './RestDock'
 import UiVersionChip from './UiVersionChip'
+import { usePartnerLog } from './usePartnerLog'
 import { useRestLanes, TOGETHER_KEY } from './useRestLanes'
 import { getRestMode, getRestSecs, setRestMode, type RestMode } from './restMode'
 import { exerciseDoneInV2, formatSide, setComplete } from './helpers'
@@ -56,7 +55,6 @@ export default function FocusModeV2(props: FocusModeV2Props) {
   } = props
 
   const { state, dispatch } = useStore()
-  const { testMode } = useTestMode()
   const shared = Boolean(partnerName && partnerState)
 
   const [currentId, setCurrentId] = useState(
@@ -66,11 +64,6 @@ export default function FocusModeV2(props: FocusModeV2Props) {
   const openBugReport = useOpenBugReport()
   const [partnerOpen, setPartnerOpen] = useState(false)
   const [targetLane, setTargetLane] = useState<string | null>(null)
-  // Optimistic partner sets + the reason a proxy write failed. Both are scoped to
-  // the focused exercise.
-  const [partnerPending, setPartnerPending] = useState<SetEntry[] | null>(null)
-  const [partnerError, setPartnerError] = useState<string | null>(null)
-  const [partnerEasyPending, setPartnerEasyPending] = useState<boolean | null>(null)
 
   const lanes = useRestLanes({ muted, audioCtx, resolveAudioCtx: onAudioCtxInit })
 
@@ -80,14 +73,12 @@ export default function FocusModeV2(props: FocusModeV2Props) {
 
   useEffect(() => {
     if (ex) sendPresence?.(ex.id)
-    setPartnerPending(null)
-    setPartnerEasyPending(null)
-    setPartnerError(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentId])
 
-  // The refetch has landed — the server copy is now the truth.
-  useEffect(() => { setPartnerPending(null); setPartnerEasyPending(null) }, [partnerState])
+  const partnerLog = usePartnerLog({
+    exerciseId: ex?.id, dateStr, sessionId, workoutType, partnerName, partnerState, refreshPartner, readOnly,
+  })
 
   // Rest mode is remembered per exercise, so the choice is made once.
   const [restModes, setRestModes] = useState<Record<string, RestMode>>({})
@@ -107,9 +98,7 @@ export default function FocusModeV2(props: FocusModeV2Props) {
 
   const selfSets = state.sessions[dateStr]?.entries[ex.id]?.sets ?? []
   const selfFeltEasy = state.sessions[dateStr]?.entries[ex.id]?.feltEasy ?? false
-  // The partner's blob lives on the server, so a proxy write is shown optimistically
-  // until the refetch lands — otherwise confirming a set for them looks dead.
-  const partnerSets = partnerPending ?? partnerState?.sessions[dateStr]?.entries[ex.id]?.sets ?? []
+  const { sets: partnerSets, feltEasy: partnerFeltEasy, error: partnerError, saveSets: savePartner, toggleFeltEasy: togglePartnerFeltEasy } = partnerLog
 
   const prev = lastSessionBefore(state, ex.id, dateStr)
   const lastWeight = prev?.sets.find(s => s.kg !== undefined)?.kg
@@ -119,54 +108,15 @@ export default function FocusModeV2(props: FocusModeV2Props) {
   const suggestion = suggestNextWeight(ex.progressionType, lastWeight, prev?.feltEasy ?? false, daysSinceLast)
   const loggedIds = loggedExerciseIds(state.sessions)
 
+  const gymWorkout = workoutType === 'B' ? 'B' : 'A'
   const saveSelf = (sets: SetEntry[]) => {
-    dispatch({ type: 'LOG_EXERCISE', date: dateStr, exerciseId: ex.id, entry: { sets, feltEasy: selfFeltEasy } as ExerciseEntry })
+    dispatch({ type: 'LOG_EXERCISE', date: dateStr, exerciseId: ex.id, workout: gymWorkout, entry: { sets, feltEasy: selfFeltEasy } as ExerciseEntry })
   }
 
   // "Felt easy" drives the next session's weight suggestion, so it has to be
   // reachable somewhere — the overview no longer carries it.
   const toggleFeltEasy = () => {
-    dispatch({ type: 'LOG_EXERCISE', date: dateStr, exerciseId: ex.id, entry: { sets: selfSets, feltEasy: !selfFeltEasy } as ExerciseEntry })
-  }
-
-  // Together mode: each lifter rates the exercise on their own.
-  const partnerFeltEasy = partnerEasyPending ?? partnerState?.sessions[dateStr]?.entries[ex.id]?.feltEasy ?? false
-  const togglePartnerFeltEasy = () => {
-    if (readOnly) return
-    if (testMode) { setPartnerError('Test mode — nothing is written for your partner.'); return }
-    if (!partnerName || sessionId == null || !workoutType) {
-      setPartnerError('No active shared session — start one with your partner to log for them.')
-      return
-    }
-    const next = !partnerFeltEasy
-    setPartnerEasyPending(next)
-    setPartnerError(null)
-    sendProxyLog({ sessionId, date: dateStr, exerciseId: ex.id, workout: workoutType, entry: { sets: partnerSets, feltEasy: next } })
-      .then(ok => {
-        if (ok) { refreshPartner?.(); return }
-        setPartnerEasyPending(null)
-        setPartnerError(`Could not save for ${partnerName} — not logged. Check the connection and try again.`)
-      })
-  }
-
-  // A proxy write is a server round-trip, so it has to say what happened —
-  // silently dropping it is what made the partner card look broken.
-  function savePartner(sets: SetEntry[]) {
-    if (readOnly) return
-    if (testMode) { setPartnerError('Test mode — nothing is written for your partner.'); return }
-    if (!partnerName || sessionId == null || !workoutType) {
-      setPartnerError('No active shared session — start one with your partner to log for them.')
-      return
-    }
-    setPartnerPending(sets)
-    setPartnerError(null)
-    const feltEasy = partnerFeltEasy
-    sendProxyLog({ sessionId, date: dateStr, exerciseId: ex.id, workout: workoutType, entry: { sets, feltEasy } })
-      .then(ok => {
-        if (ok) { refreshPartner?.(); return }
-        setPartnerPending(null)
-        setPartnerError(`Could not save for ${partnerName} — not logged. Check the connection and try again.`)
-      })
+    dispatch({ type: 'LOG_EXERCISE', date: dateStr, exerciseId: ex.id, workout: gymWorkout, entry: { sets: selfSets, feltEasy: !selfFeltEasy } as ExerciseEntry })
   }
 
   // A completed set starts that person's rest. Together mode uses one merged
@@ -322,7 +272,7 @@ export default function FocusModeV2(props: FocusModeV2Props) {
             <div className="v2-partner-head">
               <span className="v2-partner-name">{partnerName}</span>
               <span className="v2-partner-sub">
-                {partnerPending ? 'saving…' : `${partnerLoggedSets}/${target.sets}`}
+                {partnerLog.saving ? 'saving…' : `${partnerLoggedSets}/${target.sets}`}
               </span>
             </div>
             {partnerSets.length > 0 && (
