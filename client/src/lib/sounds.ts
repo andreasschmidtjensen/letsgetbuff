@@ -31,6 +31,20 @@ export const TIMER_SOUNDS: { value: TimerSound; label: string }[] = [
 ]
 
 const TIMER_SOUND_KEY = 'letsgetbuff-timer-sound'
+const SOUND_OFF_KEY = 'letsgetbuff-sound-off'
+
+/**
+ * Master switch: when on, the app makes no sound and never touches the device's
+ * audio session (no AudioContext, no <audio> unlock), so music or a podcast
+ * playing on the phone is left alone. Stored per browser.
+ */
+export function isSoundOff(): boolean {
+  try { return localStorage.getItem(SOUND_OFF_KEY) === '1' } catch { return false }
+}
+
+export function setSoundOff(off: boolean): void {
+  localStorage.setItem(SOUND_OFF_KEY, off ? '1' : '0')
+}
 
 export function getTimerSound(): TimerSound {
   const v = localStorage.getItem(TIMER_SOUND_KEY) as TimerSound | null
@@ -53,7 +67,7 @@ export const IS_IOS =
 
 /** Resume a context iOS has suspended/interrupted. Safe to spam. */
 export function ensureRunning(ctx: AudioContext | null): Promise<void> {
-  if (!ctx || ctx.state === 'running') return Promise.resolve()
+  if (isSoundOff() || !ctx || ctx.state === 'running') return Promise.resolve()
   try {
     return ctx.resume().catch(() => {})
   } catch {
@@ -155,7 +169,7 @@ function playFile(name: string, fallback: () => void): void {
 
 /** Warm the audio cache so the first alarm is instant (call after a user gesture). */
 export function preloadTimerSounds(): void {
-  if (typeof Audio === 'undefined') return
+  if (typeof Audio === 'undefined' || isSoundOff()) return
   for (const name of [...Object.values(SOUND_FILES), BEEP_WAV, DONE_WAV]) cached(name)
 }
 
@@ -166,7 +180,7 @@ export function preloadTimerSounds(): void {
  * `unlockAudio` (lib/audioUnlock.ts); safe and cheap to repeat.
  */
 export function unlockCachedSounds(): void {
-  if (typeof Audio === 'undefined') return
+  if (typeof Audio === 'undefined' || isSoundOff()) return
   preloadTimerSounds()
   for (const a of Object.values(audioCache)) {
     try {
@@ -198,6 +212,7 @@ export function beep(ctx: AudioContext, freq = 880, duration = 0.12, vol = 0.4):
  *  Web Audio at all — it rides the element route (the ringer switch mutes Web
  *  Audio, and a missing AudioContext must not mean silence). */
 export function playDoneSound(ctx: AudioContext | null): void {
+  if (isSoundOff()) return
   if (IS_IOS || !ctx) {
     playFile(DONE_WAV, () => { if (ctx) { beep(ctx, 880, 0.1, 0.35); setTimeout(() => beep(ctx, 1100, 0.18, 0.3), 120) } })
     return
@@ -335,6 +350,7 @@ export function playShout(): void {
 
 /** Alarm played when a rest / exercise timer runs out — honours the user's choice. */
 export function playTimerEnd(ctx: AudioContext | null, sound: TimerSound = getTimerSound()): void {
+  if (isSoundOff()) return
   // iOS: the ringer switch mutes Web Audio but not <audio> elements, so every
   // choice rides its file twin there (beep/shout included), synth as fallback.
   // Same route when the browser has no Web Audio at all (some WebKit builds):
@@ -371,5 +387,6 @@ export function playTimerEnd(ctx: AudioContext | null, sound: TimerSound = getTi
  * play. Web Audio scheduled on a suspended iOS context is simply lost.
  */
 export function playTimerEndResilient(ctx: AudioContext | null, sound: TimerSound = getTimerSound()): void {
+  if (isSoundOff()) return
   void ensureRunning(ctx).then(() => playTimerEnd(ctx, sound))
 }

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useStore } from '../store/store'
 import HomeWorkout from '../components/HomeWorkout'
 import YouTubeEmbed from '../components/YouTubeEmbed'
-import { preloadTimerSounds } from '../lib/sounds'
+import { preloadTimerSounds, isSoundOff } from '../lib/sounds'
 import { unlockAudio } from '../lib/audioUnlock'
 import {
   dateKey, homeWorkoutMinutes, HOME_WORKOUT, getHomeLevel,
@@ -91,7 +91,7 @@ export default function HomeTrainingView() {
     preloadTimerSounds()
     if (!audioCtxRef.current) {
       const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-      if (Ctor) audioCtxRef.current = new Ctor()
+      if (Ctor && !isSoundOff()) audioCtxRef.current = new Ctor()
     }
     unlockAudio(audioCtxRef.current) // iOS: resume + in-gesture element unlock
     setRunning(true)

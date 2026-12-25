@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useTestMode } from '../../store/testMode'
 import { useUiVersion } from '../../store/uiVersion'
-import { TIMER_SOUNDS, getTimerSound, setTimerSound, playTimerEnd, preloadTimerSounds, type TimerSound } from '../../lib/sounds'
+import { TIMER_SOUNDS, getTimerSound, setTimerSound, playTimerEnd, preloadTimerSounds, isSoundOff, setSoundOff, type TimerSound } from '../../lib/sounds'
 import { unlockAudio } from '../../lib/audioUnlock'
 
 const REST_SECS_KEY = 'letsgetbuff-rest-secs'
@@ -53,6 +53,7 @@ export function RestTimerCard() {
 
 export function TimerSoundCard() {
   const [sound, setSound] = useState<TimerSound>(() => getTimerSound())
+  const [off, setOff] = useState(() => isSoundOff())
 
   // Warm the recordings so previews play without a load hiccup.
   useEffect(() => { preloadTimerSounds() }, [])
@@ -66,9 +67,16 @@ export function TimerSoundCard() {
     if (ctx) setTimeout(() => ctx.close().catch(() => {}), 2500)
   }
 
+  const toggleOff = () => {
+    const next = !off
+    setSoundOff(next)
+    setOff(next)
+  }
+
   const choose = (s: TimerSound) => {
     setSound(s)
     setTimerSound(s)
+    if (off) return
     preview(s)  // play it so the choice is audible immediately
   }
 
@@ -78,7 +86,11 @@ export function TimerSoundCard() {
       <p className="muted" style={{ fontSize: 13, marginBottom: 10 }}>
         Played when a rest or exercise timer runs out. Tap one to hear it.
       </p>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Timer sound">
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+        <input type="checkbox" checked={off} onChange={toggleOff} aria-label="Turn all sound off" />
+        <span>Sound off — no sounds, and the app leaves your music alone</span>
+      </label>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', opacity: off ? 0.5 : 1 }} role="group" aria-label="Timer sound">
         {TIMER_SOUNDS.map(opt => (
           <button
             key={opt.value}

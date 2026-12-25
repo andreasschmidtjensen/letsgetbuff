@@ -18,7 +18,7 @@
  *     best. → `useWakeLock` keeps the screen on while a session runs.
  */
 
-import { unlockCachedSounds, ensureRunning } from './sounds'
+import { unlockCachedSounds, ensureRunning, isSoundOff } from './sounds'
 import { useEffect } from 'react'
 
 // The most recent context that went through unlockAudio — what the auto-resume
@@ -40,6 +40,7 @@ function installAutoResume(): void {
  * Idempotent and cheap after the first call.
  */
 export function unlockAudio(ctx: AudioContext | null): void {
+  if (isSoundOff()) return // sound is off: leave the device's audio session alone
   if (ctx) {
     lastCtx = ctx
     void ensureRunning(ctx)

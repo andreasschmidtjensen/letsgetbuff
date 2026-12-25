@@ -3,7 +3,7 @@ import { useStore } from '../store/store'
 import { useEinkMode } from '../store/einkMode'
 import YouTubeEmbed from '../components/YouTubeEmbed'
 import { useCountdown } from '../components/CountdownTimer'
-import { preloadTimerSounds } from '../lib/sounds'
+import { preloadTimerSounds, isSoundOff } from '../lib/sounds'
 import { unlockAudio, useWakeLock } from '../lib/audioUnlock'
 import { dateKey } from '@letsgetbuff/shared'
 import {
@@ -235,7 +235,7 @@ export default function StretchView() {
   const initAudio = () => {
     if (!audioCtxRef.current) {
       const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-      if (Ctor) audioCtxRef.current = new Ctor()
+      if (Ctor && !isSoundOff()) audioCtxRef.current = new Ctor()
     }
     unlockAudio(audioCtxRef.current) // iOS: resume + in-gesture element unlock
     return audioCtxRef.current

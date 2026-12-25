@@ -18,7 +18,7 @@ import {
 import { useStore } from '../store/store'
 import { useLiveOrder } from '../store/useLiveOrder'
 import { isGuestMode } from '../store/guest'
-import { preloadTimerSounds } from '../lib/sounds'
+import { preloadTimerSounds, isSoundOff } from '../lib/sounds'
 import { unlockAudio } from '../lib/audioUnlock'
 import StartSessionModal from '../components/StartSessionModal'
 import { START_WARMUP_FLAG } from './StretchView'
@@ -97,7 +97,7 @@ export default function WorkoutView({ username, level, onNavigate }: { username:
       const Ctor =
         window.AudioContext ||
         (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-      if (Ctor) audioCtxRef.current = new Ctor() // some WebKit builds ship no Web Audio
+      if (Ctor && !isSoundOff()) audioCtxRef.current = new Ctor() // some WebKit builds ship no Web Audio
       // First audio gesture of the session — warm the recordings so the first
       // timer alarm plays instantly.
       preloadTimerSounds()
