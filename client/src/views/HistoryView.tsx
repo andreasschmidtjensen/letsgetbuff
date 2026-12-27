@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react'
 import { useStore } from '../store/store'
 import { isGuestMode } from '../store/guest'
 import { useContainerWidth } from '../lib/useContainerWidth'
-import { WORKOUTS, loadSuffix } from '@letsgetbuff/shared'
+import { WORKOUTS, loadSuffix, isGymWorkout } from '@letsgetbuff/shared'
 import type { ExerciseDef, Session } from '@letsgetbuff/shared'
 
 // ── 1RM formula (Epley) ──────────────────────────────────────────────────────
@@ -259,7 +259,7 @@ export default function HistoryView({ username }: { username: string }) {
 
   const myVolumePoints: LinePoint[] = useMemo(() => {
     return Object.entries(state.sessions)
-      .filter(([, s]) => s.workout === 'A' || s.workout === 'B')
+      .filter(([, s]) => isGymWorkout(s.workout))
       .map(([date, session]) => ({ date, value: sessionVolume(session) }))
       .filter(p => p.value > 0)
       .sort((a, b) => a.date.localeCompare(b.date))
@@ -267,7 +267,7 @@ export default function HistoryView({ username }: { username: string }) {
 
   const partnerVolumePoints: LinePoint[] = useMemo(() => {
     return Object.entries(partnerSessions)
-      .filter(([, s]) => s.workout === 'A' || s.workout === 'B')
+      .filter(([, s]) => isGymWorkout(s.workout))
       .map(([date, session]) => ({ date, value: sessionVolume(session) }))
       .filter(p => p.value > 0)
       .sort((a, b) => a.date.localeCompare(b.date))

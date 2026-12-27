@@ -3,7 +3,7 @@ import { useStore } from '../../../store/store'
 import { repTargetFor, exerciseRepBand, suggestNextWeight, keyToDate, loggedExerciseIds } from '@letsgetbuff/shared'
 import { useWakeLock } from '../../../lib/audioUnlock'
 import { useOpenBugReport } from '../../../store/bugReport'
-import type { ExerciseDef, ExerciseEntry, SetEntry, Session } from '@letsgetbuff/shared'
+import type { ExerciseDef, ExerciseEntry, GymWorkout, SetEntry, Session } from '@letsgetbuff/shared'
 import TestModeBanner from '../../TestModeBanner'
 import { SessionTimer, VideoPanel } from '../timers'
 import { lastSessionBefore } from '../helpers'
@@ -35,7 +35,7 @@ interface FocusModeV2Props {
   muted: boolean
   restDefaultSecs: number
   sessionId?: number | null
-  workoutType?: string
+  workoutType?: GymWorkout
   username: string
   partnerName?: string | null
   partnerState?: { sessions: Record<string, Session> } | null
@@ -108,15 +108,14 @@ export default function FocusModeV2(props: FocusModeV2Props) {
   const suggestion = suggestNextWeight(ex.progressionType, lastWeight, prev?.feltEasy ?? false, daysSinceLast)
   const loggedIds = loggedExerciseIds(state.sessions)
 
-  const gymWorkout = workoutType === 'B' ? 'B' : 'A'
   const saveSelf = (sets: SetEntry[]) => {
-    dispatch({ type: 'LOG_EXERCISE', date: dateStr, exerciseId: ex.id, workout: gymWorkout, entry: { sets, feltEasy: selfFeltEasy } as ExerciseEntry })
+    dispatch({ type: 'LOG_EXERCISE', date: dateStr, exerciseId: ex.id, workout: workoutType, entry: { sets, feltEasy: selfFeltEasy } as ExerciseEntry })
   }
 
   // "Felt easy" drives the next session's weight suggestion, so it has to be
   // reachable somewhere — the overview no longer carries it.
   const toggleFeltEasy = () => {
-    dispatch({ type: 'LOG_EXERCISE', date: dateStr, exerciseId: ex.id, workout: gymWorkout, entry: { sets: selfSets, feltEasy: !selfFeltEasy } as ExerciseEntry })
+    dispatch({ type: 'LOG_EXERCISE', date: dateStr, exerciseId: ex.id, workout: workoutType, entry: { sets: selfSets, feltEasy: !selfFeltEasy } as ExerciseEntry })
   }
 
   // A completed set starts that person's rest. Together mode uses one merged

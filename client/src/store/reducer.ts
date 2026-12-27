@@ -68,6 +68,8 @@ export function reducer(state: AppState, action: Action): AppState {
           ...state.sessions,
           [action.date]: {
             ...session,
+            // A day begun as A or B becomes A+B once a set is logged there.
+            workout: action.workout === 'AB' ? 'AB' : session.workout,
             entries: { ...session.entries, [action.exerciseId]: action.entry },
           },
         },

@@ -1,6 +1,19 @@
 export const SCHEMA_VERSION = 4
 
-export type WorkoutType = 'A' | 'B' | 'bike' | 'run' | 'rest'
+// 'AB' is both gym workouts trained as one session. A purely additive union
+// value like ActivityType 'home' below: old backups never contain it and pass
+// through untouched, so no schema bump.
+export type GymWorkout = 'A' | 'B' | 'AB'
+export type WorkoutType = GymWorkout | 'bike' | 'run' | 'rest'
+
+export function isGymWorkout(w: WorkoutType | undefined): w is GymWorkout {
+  return w === 'A' || w === 'B' || w === 'AB'
+}
+
+/** 'A', 'B' or 'A+B'. */
+export function workoutLabel(w: GymWorkout): string {
+  return w === 'AB' ? 'A+B' : w
+}
 
 // User-added activities (v4). The calendar plan prescribes only the core gym
 // days; runs, rides, extra stretch sessions and home workouts are added per

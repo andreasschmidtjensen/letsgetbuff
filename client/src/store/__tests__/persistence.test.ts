@@ -54,6 +54,14 @@ describe('migrate (ladder)', () => {
 })
 
 describe('validateImport', () => {
+  it('round-trips an A+B session', () => {
+    const state = {
+      ...EMPTY_STATE,
+      sessions: { '2026-12-26': { workout: 'AB', done: true, entries: { rdl: { sets: [{ kg: 40, reps: 10 }], feltEasy: false } } } },
+    }
+    expect(validateImport(JSON.parse(JSON.stringify(state)))).toEqual(state)
+  })
+
   it('upgrades an older export instead of rejecting it', () => {
     const result = validateImport(clone(v1State))
     expect(result).not.toBeNull()

@@ -6,7 +6,7 @@ import {
   computeProgramWeek, getHomeLevel, getSessionStretches, getWorkout, HOME_WORKOUT, homeWorkoutMinutes,
   keyToDate, loadSuffix, scheduleFor, suggestHomeLevel, todayDayName,
 } from '@letsgetbuff/shared'
-import type { ActivityEntry, ExerciseDef } from '@letsgetbuff/shared'
+import type { ActivityEntry, ExerciseDef, GymWorkout } from '@letsgetbuff/shared'
 import { StretchFocus } from '../../views/StretchView'
 import HomeWorkout from '../HomeWorkout'
 import { formatElapsed } from '../workout/v2/sessionClock'
@@ -16,11 +16,14 @@ import { underFinger } from './dropTarget'
 import { lastAndNext } from './SessionExercise'
 import { targetText } from './SessionList'
 
-type Pick = 'A' | 'B' | 'stretch' | 'home' | 'move'
+type Pick = GymWorkout | 'stretch' | 'home' | 'move'
+
+const isGym = (p: Pick): p is GymWorkout => p === 'A' || p === 'B' || p === 'AB'
 
 const PICKS: { id: Pick; label: string; name: string }[] = [
   { id: 'A', label: 'A', name: 'Workout A' },
   { id: 'B', label: 'B', name: 'Workout B' },
+  { id: 'AB', label: 'A+B', name: 'Workout A+B' },
   { id: 'stretch', label: 'Stretch', name: 'Stretch' },
   { id: 'home', label: 'Home', name: 'Home circuit' },
   { id: 'move', label: 'Run', name: 'Run or ride' },
@@ -32,8 +35,8 @@ function activityText(a: ActivityEntry): string {
 }
 
 interface StartScreenProps {
-  workoutType: 'A' | 'B'
-  onWorkoutType: (t: 'A' | 'B') => void
+  workoutType: GymWorkout
+  onWorkoutType: (t: GymWorkout) => void
   dateStr: string
   todayStr: string
   onDateChange: (date: string) => void
@@ -67,7 +70,7 @@ export default function StartScreen(props: StartScreenProps) {
     audioCtx, onAudioCtxInit, muted, readOnly, onMenu,
   } = props
   const { state, dispatch } = useStore()
-  const [other, setOther] = useState<Exclude<Pick, 'A' | 'B'> | null>(null)
+  const [other, setOther] = useState<Exclude<Pick, GymWorkout> | null>(null)
   const [playing, setPlaying] = useState<'stretch' | 'home' | null>(null)
   const [moveType, setMoveType] = useState<'run' | 'bike'>('run')
   const [minutes, setMinutes] = useState('30')
@@ -80,7 +83,7 @@ export default function StartScreen(props: StartScreenProps) {
 
   // "Today", or the next day the plan puts this workout on.
   const when = (): string => {
-    if (!state.startDate) return ''
+    if (!state.startDate || workoutType === 'AB') return ''
     for (let i = 0; i < 8; i++) {
       const d = keyToDate(todayStr)
       d.setDate(d.getDate() + i)
@@ -93,7 +96,7 @@ export default function StartScreen(props: StartScreenProps) {
   }
 
   const choose = (p: Pick) => {
-    if (p === 'A' || p === 'B') { setOther(null); onWorkoutType(p) } else setOther(p)
+    if (isGym(p)) { setOther(null); onWorkoutType(p) } else setOther(p)
   }
 
   const date = keyToDate(dateStr)
@@ -149,7 +152,7 @@ export default function StartScreen(props: StartScreenProps) {
       <section className={`m-panel m-tint-${pick.toLowerCase()}`}>
         <h1>{PICKS.find(p => p.id === pick)!.name}</h1>
 
-        {(pick === 'A' || pick === 'B') && (
+        {isGym(pick) && (
           <>
             <p className="m-sub">{[getWorkout(workoutType)?.name, `week ${programWeek}`, when()].filter(Boolean).join(', ')}</p>
             <div className="m-panel-scroll">

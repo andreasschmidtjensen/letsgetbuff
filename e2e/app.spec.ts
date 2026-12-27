@@ -201,3 +201,18 @@ test('phone: a session starts in one tap, logs a set, and can be reordered while
   await page.getByRole('button', { name: /Start session/ }).tap()
   await expect(page.locator('.v2-focus')).toContainText('100kg')
 })
+
+test('A+B runs both workouts as one session with one warm-up', async ({ page }) => {
+  await continueAsGuest(page)
+  await openPage(page, 'Workout')
+  for (const w of ['A', 'A+B']) {
+    const to = page.getByRole('button', { name: `Switch to workout ${w}`, exact: true })
+    if (await to.count()) await to.click()
+  }
+  await expect(page.getByRole('heading', { name: 'Workout A+B' })).toBeVisible()
+  await expect(page.locator('.v2-order-row', { hasText: 'Dumbbell Lunge' })).toBeVisible()
+  await expect(page.locator('.v2-order-row', { hasText: 'Leg Press' })).toBeVisible()
+  await expect(page.locator('.v2-warm-tile')).toHaveCount(3)
+  await page.getByRole('button', { name: /Start session/ }).click()
+  await expect(page.locator('.v2-focus')).toBeVisible()
+})

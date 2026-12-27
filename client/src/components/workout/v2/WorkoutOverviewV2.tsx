@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { DndContext, closestCenter, DragEndEvent, SensorDescriptor, SensorOptions } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import type { ExerciseDef } from '@letsgetbuff/shared'
-import { repTargetFor } from '@letsgetbuff/shared'
+import type { ExerciseDef, GymWorkout } from '@letsgetbuff/shared'
+import { repTargetFor, workoutLabel } from '@letsgetbuff/shared'
 import { ExerciseTimer } from '../timers'
 import { formatDuration, WarmupStep } from '../helpers'
 import { getRestMode } from './restMode'
@@ -45,12 +45,12 @@ function OrderRow({ exercise, index, band, belowFold }: OrderRowProps) {
 }
 
 interface WorkoutOverviewV2Props {
-  workoutType: 'A' | 'B'
+  workoutType: GymWorkout
   workoutName: string
   dateStr: string
   todayStr: string
   onDateChange: (date: string) => void
-  onWorkoutTypeChange: (t: 'A' | 'B') => void
+  onWorkoutTypeChange: (t: GymWorkout) => void
   programWeek: number
   /** Session-count rep band per exercise (see `exerciseRepBand`). */
   bandFor: (exerciseId: string) => 1 | 2 | 3
@@ -110,7 +110,7 @@ export default function WorkoutOverviewV2(props: WorkoutOverviewV2Props) {
       )}
 
       <div className="v2-ov-head">
-        <h2 className="v2-ov-title">Workout {workoutType}</h2>
+        <h2 className="v2-ov-title">Workout {workoutLabel(workoutType)}</h2>
         <UiVersionChip />
       </div>
       <div className="v2-ov-sub">{workoutName}</div>
@@ -119,13 +119,16 @@ export default function WorkoutOverviewV2(props: WorkoutOverviewV2Props) {
         <button className="v2-meta-chip" onClick={() => setEditDate(v => !v)} aria-expanded={editDate}>{dateLabel}</button>
         <span className="v2-meta-chip">WEEK {programWeek}/26</span>
         <span className="v2-meta-chip">{exercises.length} EXERCISES</span>
-        <button
-          className="v2-meta-chip"
-          onClick={() => onWorkoutTypeChange(workoutType === 'A' ? 'B' : 'A')}
-          aria-label={`Switch to workout ${workoutType === 'A' ? 'B' : 'A'}`}
-        >
-          → {workoutType === 'A' ? 'B' : 'A'}
-        </button>
+        {(['A', 'B', 'AB'] as const).filter(w => w !== workoutType).map(w => (
+          <button
+            key={w}
+            className="v2-meta-chip"
+            onClick={() => onWorkoutTypeChange(w)}
+            aria-label={`Switch to workout ${workoutLabel(w)}`}
+          >
+            → {workoutLabel(w)}
+          </button>
+        ))}
       </div>
       {editDate && (
         <input

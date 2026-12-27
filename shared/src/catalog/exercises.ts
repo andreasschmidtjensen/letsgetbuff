@@ -1,4 +1,4 @@
-import type { ProgressionType } from '../types.js'
+import type { GymWorkout, ProgressionType } from '../types.js'
 
 export type SafetyCue = 'knee' | 'back'
 
@@ -476,8 +476,23 @@ export function getPlan(): Plan {
   return _livePlan ?? DEFAULT_PLAN
 }
 
-export function getWorkout(id: 'A' | 'B'): WorkoutDef | undefined {
-  return getPlan().workouts.find(w => w.id === id)
+/**
+ * 'AB' is A followed by B as one session: every exercise once, and only A's
+ * warm-up, since that is where the session starts.
+ */
+export function getWorkout(id: GymWorkout): (Omit<WorkoutDef, 'id'> & { id: GymWorkout }) | undefined {
+  const { workouts } = getPlan()
+  if (id !== 'AB') return workouts.find(w => w.id === id)
+  const a = workouts.find(w => w.id === 'A')
+  const b = workouts.find(w => w.id === 'B')
+  if (!a || !b) return undefined
+  const inA = new Set(a.exercises.map(e => e.id))
+  return {
+    id,
+    name: `${a.name} + ${b.name}`,
+    warmup: a.warmup,
+    exercises: [...a.exercises, ...b.exercises.filter(e => !inA.has(e.id))],
+  }
 }
 
 /**
@@ -496,7 +511,7 @@ export function getWorkout(id: 'A' | 'B'): WorkoutDef | undefined {
  * and defaults to empty, so pure-catalog callers get the plain week-based ramp.
  */
 export function getWorkoutExercises(
-  workout: 'A' | 'B',
+  workout: GymWorkout,
   programWeek: number,
   loggedIds: ReadonlySet<string> = NO_LOGGED_IDS,
 ): ExerciseDef[] {

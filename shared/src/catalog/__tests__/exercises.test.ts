@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  DEFAULT_PLAN, WORKOUTS, getWorkoutExercises, describeExerciseChoice,
+  DEFAULT_PLAN, WORKOUTS, getWorkout, getWorkoutExercises, describeExerciseChoice,
   loadSuffix, kgCaption, describeLoadMode,
 } from '../exercises'
 
@@ -82,6 +82,18 @@ describe('getWorkoutExercises — minWeek ramp', () => {
   it('workout A is unaffected — no exercise there has a minWeek', () => {
     const catalog = WORKOUTS.find(w => w.id === 'A')!.exercises.map(e => e.id)
     expect(getWorkoutExercises('A', 1).map(e => e.id)).toEqual(catalog)
+  })
+})
+
+describe("getWorkout('AB') — both workouts in one session", () => {
+  it('has every exercise of A then B, once each', () => {
+    const ids = getWorkoutExercises('AB', 26).map(e => e.id)
+    expect(ids).toEqual([...getWorkoutExercises('A', 26), ...getWorkoutExercises('B', 26)].map(e => e.id))
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('has a single warm-up', () => {
+    expect(getWorkout('AB')?.warmup).toBe(getWorkout('A')?.warmup)
   })
 })
 

@@ -1,4 +1,4 @@
-import type { Session } from '../types.js'
+import { isGymWorkout, type Session } from '../types.js'
 import { keyToDate, addDays } from '../lib/date.js'
 import { hasRealSet } from './history.js'
 
@@ -22,7 +22,7 @@ export function weekKeyToMonday(key: string): Date {
   return new Date(weekStart.getUTCFullYear(), weekStart.getUTCMonth(), weekStart.getUTCDate(), 12)
 }
 
-// Only a real gym session — Workout A or B — advances the program week. Home
+// Only a real gym session — Workout A, B or both — advances the program week. Home
 // workouts, stretches, runs and rides are still tracked (AppState.activities /
 // stretchSessions) but are deliberately not training weeks for the plan: the
 // phase schedule is built around the two barbell/dumbbell days.
@@ -30,7 +30,7 @@ export function weekKeyToMonday(key: string): Date {
 // rep/second value (`hasRealSet`), so a session left unmarked at the end of a
 // workout still counts.
 export function isGymTraining(session: Session): boolean {
-  if (session.workout !== 'A' && session.workout !== 'B') return false
+  if (!isGymWorkout(session.workout)) return false
   if (session.done) return true
   return Object.values(session.entries).some(hasRealSet)
 }
@@ -84,7 +84,8 @@ export function phaseFor(week: number): { phase: Phase; label: PhaseLabel } {
   return { phase: 3, label: 'Consolidate' }
 }
 
-export type DayActivity = 'gym-a' | 'gym-b' | 'bike' | 'run' | 'rest'
+// 'gym-ab' is never scheduled; it only describes a logged A+B day.
+export type DayActivity = 'gym-a' | 'gym-b' | 'gym-ab' | 'bike' | 'run' | 'rest'
 
 export interface WeekSchedule {
   mon: DayActivity
@@ -116,6 +117,7 @@ export function activityLabel(activity: DayActivity): string {
   switch (activity) {
     case 'gym-a': return 'Workout A'
     case 'gym-b': return 'Workout B'
+    case 'gym-ab': return 'Workout A+B'
     case 'bike': return 'Bike / Run'
     case 'run': return 'Run'
     case 'rest': return 'Rest'

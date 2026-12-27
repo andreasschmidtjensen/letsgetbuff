@@ -23,6 +23,10 @@ describe('isoWeekKey', () => {
 })
 
 describe('isGymTraining', () => {
+  it('counts an A+B session', () => {
+    expect(isGymTraining({ workout: 'AB', done: true, entries: {} })).toBe(true)
+  })
+
   it('counts a completed Workout A or B', () => {
     expect(isGymTraining(gym('A'))).toBe(true)
     expect(isGymTraining(gym('B'))).toBe(true)

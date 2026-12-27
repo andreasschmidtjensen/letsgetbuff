@@ -7,7 +7,8 @@ names stay `letsgetbuff` / `buff.db` — no rename pass.
 A two-user, server-backed workout tracker with **live shared exercise reordering** over
 WebSocket during joint workouts. React + Vite + TS front end, Fastify + SQLite backend,
 self-hosted in one Docker container on a Debian VPS. Exactly two users, one shared plan,
-separate per-user logs. The calendar prescribes only the two gym days (Tue = A, Sat = B);
+separate per-user logs. The calendar prescribes only the two gym days (Tue = A, Sat = B; both can be
+trained as one `'AB'` session, with A's warm-up only);
 runs, rides and stretch sessions are **user-added activities** (`AppState.activities`,
 schema v4) logged from the Home view.
 

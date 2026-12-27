@@ -45,6 +45,7 @@
 /* The session colours. --m-on is the text on them. */
 .m-tint-a { --m-ground: #3b35b5; --m-on: #ffffff; --m-line: #ffffff40; }
 .m-tint-b { --m-ground: #00594f; --m-on: #ffffff; --m-line: #ffffff40; }
+.m-tint-ab { --m-ground: #8c2f39; --m-on: #ffffff; --m-line: #ffffff40; }
 .m-tint-stretch { --m-ground: #f4b6cb; --m-on: #14181f; --m-line: #14181f30; }
 .m-tint-home { --m-ground: #ffd43b; --m-on: #14181f; --m-line: #14181f30; }
 .m-tint-move { --m-ground: #bfe0f5; --m-on: #14181f; --m-line: #14181f30; }
@@ -98,6 +99,10 @@
 .m-start .m-pick {
   flex: 1 1 auto; height: 54px; margin-bottom: 8px; padding: 0 10px; border-radius: 16px;
   background: var(--m-ground); color: var(--m-on); font-size: 17px; font-weight: 700;
+}
+@media (max-width: 359px) {
+  .m-picks { gap: 4px; padding: 0 6px; }
+  .m-start .m-pick { padding: 0 6px; }
 }
 /* The picked session's button runs into its panel. */
 .m-start .m-pick[aria-pressed="true"] { height: 62px; margin-bottom: 0; border-radius: 16px 16px 0 0; }

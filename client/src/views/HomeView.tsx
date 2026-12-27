@@ -20,6 +20,7 @@ function activityBadge(act: DayActivity): string {
   switch (act) {
     case 'gym-a': return 'A'
     case 'gym-b': return 'B'
+    case 'gym-ab': return 'A+B'
     case 'bike': return 'Bike'
     case 'run': return 'Run'
     case 'rest': return '-'
@@ -30,6 +31,7 @@ function activityColor(act: DayActivity): string {
   switch (act) {
     case 'gym-a': return 'var(--accent)'
     case 'gym-b': return 'var(--blue)'
+    case 'gym-ab': return 'var(--accent)'
     case 'bike': return 'var(--green)'
     case 'run': return 'var(--green)'
     case 'rest': return 'var(--text-muted)'
@@ -61,6 +63,7 @@ function sessionActivity(w: Session['workout']): DayActivity {
   switch (w) {
     case 'A': return 'gym-a'
     case 'B': return 'gym-b'
+    case 'AB': return 'gym-ab'
     case 'bike': return 'bike'
     case 'run': return 'run'
     case 'rest': return 'rest'

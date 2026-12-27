@@ -3,8 +3,8 @@ import { DndContext, DragEndEvent, SensorDescriptor, SensorOptions } from '@dnd-
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useStore } from '../../store/store'
 import { useWakeLock } from '../../lib/audioUnlock'
-import { exerciseRepBand, repTargetFor } from '@letsgetbuff/shared'
-import type { ExerciseDef, Session } from '@letsgetbuff/shared'
+import { exerciseRepBand, repTargetFor, workoutLabel } from '@letsgetbuff/shared'
+import type { ExerciseDef, GymWorkout, Session } from '@letsgetbuff/shared'
 import TestModeBanner from '../TestModeBanner'
 import { ExerciseTimer, SessionTimer } from '../workout/timers'
 import { formatDuration, type WarmupStep } from '../workout/helpers'
@@ -26,7 +26,7 @@ export function targetText(ex: ExerciseDef, band: 1 | 2 | 3): string {
 }
 
 interface SessionListProps {
-  workoutType: 'A' | 'B'
+  workoutType: GymWorkout
   exercises: ExerciseDef[]
   order: string[]
   sensors: SensorDescriptor<SensorOptions>[]
@@ -107,7 +107,7 @@ export default function SessionList(props: SessionListProps) {
   const allDone = exercises.length > 0 && exercises.every(isDone)
 
   return (
-    <div className={`m-screen m-session m-tint-${workoutType.toLowerCase()}`} role="dialog" aria-modal="true" aria-label={`Workout ${workoutType}`}>
+    <div className={`m-screen m-session m-tint-${workoutType.toLowerCase()}`} role="dialog" aria-modal="true" aria-label={`Workout ${workoutLabel(workoutType)}`}>
       <TestModeBanner />
       {warmTiming !== null && (
         <ExerciseTimer
@@ -121,7 +121,7 @@ export default function SessionList(props: SessionListProps) {
       )}
       <header className="m-bar">
         <button className="m-bar-btn" onClick={onClose}>Close</button>
-        <strong>Workout {workoutType}</strong>
+        <strong>Workout {workoutLabel(workoutType)}</strong>
         <span className="m-bar-tools"><BugButton />{startedAt != null && <SessionTimer startedAt={startedAt} />}</span>
       </header>
 

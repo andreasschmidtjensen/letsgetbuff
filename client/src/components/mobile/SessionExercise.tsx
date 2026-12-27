@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../../store/store'
 import { exerciseRepBand, keyToDate, loggedExerciseIds, repTargetFor, suggestNextWeight } from '@letsgetbuff/shared'
-import type { ExerciseDef, Session, SetEntry } from '@letsgetbuff/shared'
+import type { ExerciseDef, GymWorkout, Session, SetEntry } from '@letsgetbuff/shared'
 import { VideoPanel } from '../workout/timers'
 import { lastSessionBefore } from '../workout/helpers'
 import ExplainWhy from '../workout/ExplainWhy'
@@ -27,7 +27,7 @@ interface SessionExerciseProps {
   exercise: ExerciseDef
   dateStr: string
   programWeek: number
-  workoutType: 'A' | 'B'
+  workoutType: GymWorkout
   sessionId: number | null
   username: string
   partnerName: string | null

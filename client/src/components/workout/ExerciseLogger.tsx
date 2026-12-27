@@ -7,7 +7,7 @@ import { sendProxyLog } from '../../store/persistence'
 import { useTestMode } from '../../store/testMode'
 import { playDoneSound } from '../../lib/sounds'
 import { suggestNextWeight, repTargetFor, exerciseRepBand, keyToDate, loggedExerciseIds, loadSuffix } from '@letsgetbuff/shared'
-import type { ExerciseDef, ExerciseEntry, SetEntry, Session } from '@letsgetbuff/shared'
+import type { ExerciseDef, ExerciseEntry, GymWorkout, SetEntry, Session } from '@letsgetbuff/shared'
 import { RestTimer, ExerciseTimer, VideoCarousel, VideoPanel } from './timers'
 import { parseYouTubeUrl } from '../../lib/youtube'
 import { lastSessionBefore, formatSet, deltaLabel, formatDuration } from './helpers'
@@ -57,7 +57,7 @@ export interface ExerciseLoggerProps {
   /** When set, log this exercise for the partner (proxy mode). */
   proxyFor?: string | null
   sessionId?: number | null
-  workoutType?: string
+  workoutType?: GymWorkout
   /** Alternate data source (partner's sessions) — when set, read existing/prev from here. */
   dataState?: { sessions: Record<string, Session> }
   /** Small header chip identifying whose log this is ("You" / partner name). */
@@ -146,7 +146,7 @@ export function ExerciseLogger({ exercise, dateStr, programWeek, onStartFocus, a
       sendProxyLog({ sessionId, date: dateStr, exerciseId: exercise.id, workout: workoutType, entry: { sets: newSets, feltEasy: fe } })
         .then(ok => { if (ok) onLogged?.() })
     } else {
-      dispatch({ type: 'LOG_EXERCISE', date: dateStr, exerciseId: exercise.id, entry: { sets: newSets, feltEasy: fe } as ExerciseEntry })
+      dispatch({ type: 'LOG_EXERCISE', date: dateStr, exerciseId: exercise.id, workout: workoutType, entry: { sets: newSets, feltEasy: fe } as ExerciseEntry })
     }
   }
 

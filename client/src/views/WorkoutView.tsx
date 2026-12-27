@@ -37,23 +37,23 @@ import { computeProgramWeek, scheduleFor, todayDayName, loggedExerciseIds } from
 import { todayKey, keyToDate } from '@letsgetbuff/shared'
 import { getWorkoutExercises, getWorkout, ExerciseDef, exerciseRepBand } from '@letsgetbuff/shared'
 import { Session } from '@letsgetbuff/shared'
-import type { Privilege, Tab } from '@letsgetbuff/shared'
+import { isGymWorkout, workoutLabel } from '@letsgetbuff/shared'
+import type { GymWorkout, Privilege, Tab } from '@letsgetbuff/shared'
 
 const MUTE_KEY = 'letsgetbuff-mute'
 const REST_SECS_KEY = 'letsgetbuff-rest-secs'
 const REST_SECS_DEFAULT = 90
 
-type GymWorkout = 'A' | 'B'
-
 // A reload mid-workout reopens the running session — once, so that closing it
 // and coming back to this screen doesn't.
 let resumed = false
 
-// Issue #3: this screen is gym-only — just the two gym trainings. Runs, rides,
+// Issue #3: this screen is gym-only — just the two gym trainings, or both in one. Runs, rides,
 // rest days and home workouts are started/logged from the Home tab.
 const WORKOUT_OPTIONS: { value: GymWorkout; label: string }[] = [
   { value: 'A', label: 'Workout A' },
   { value: 'B', label: 'Workout B' },
+  { value: 'AB', label: 'Workout A+B' },
 ]
 
 export default function WorkoutView({ username, level, onNavigate, phone = false, onMenu }: {
@@ -137,14 +137,12 @@ export default function WorkoutView({ username, level, onNavigate, phone = false
   // Historical sessions may be bike/rest (logged before this screen went
   // gym-only) — those don't preselect anything here.
   function gymDefault(date: string): GymWorkout {
-    const existing = state.sessions[date]
-    return existing?.workout === 'A' || existing?.workout === 'B'
-      ? existing.workout
-      : scheduledWorkout(date)
+    const existing = state.sessions[date]?.workout
+    return isGymWorkout(existing) ? existing : scheduledWorkout(date)
   }
 
   const [workoutType, setWorkoutType] = useState<GymWorkout>(() => {
-    const running = phone ? (['A', 'B'] as const).find(w => getSessionStart(dateStr, w) !== null) : undefined
+    const running = phone ? (['A', 'B', 'AB'] as const).find(w => getSessionStart(dateStr, w) !== null) : undefined
     return running ?? gymDefault(dateStr)
   })
   const [listOpen, setListOpen] = useState(() => {
@@ -550,7 +548,7 @@ export default function WorkoutView({ username, level, onNavigate, phone = false
 
         <div className="row gap-8 mb-8" style={{ flexWrap: 'wrap' }}>
           <h2 style={{ margin: 0 }}>
-            Workout {workoutType} - {getWorkout(workoutType)?.name}
+            Workout {workoutLabel(workoutType)} - {getWorkout(workoutType)?.name}
           </h2>
           {session?.done && <span className="badge badge-green">Done</span>}
           {sessionStartedAt && <SessionTimer startedAt={sessionStartedAt} />}

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useStore } from '../../store/store'
-import type { ExerciseDef, Session } from '@letsgetbuff/shared'
+import type { ExerciseDef, GymWorkout, Session } from '@letsgetbuff/shared'
 import TestModeBanner from '../TestModeBanner'
 import { WarmupCard } from './timers'
 import { ExerciseLogger } from './ExerciseLogger'
@@ -20,7 +20,7 @@ interface FocusModeProps {
   muted: boolean
   restDefaultSecs: number
   sessionId?: number | null
-  workoutType?: string
+  workoutType?: GymWorkout
   /** Shared session: the partner's name + their sessions blob enable the dual logger. */
   partnerName?: string | null
   partnerState?: { sessions: Record<string, Session> } | null
